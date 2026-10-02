@@ -74,3 +74,14 @@ export function balanceDueDate(arrivalIso: string, weeksBefore = 8): string {
 export function isInsideBalanceWindow(arrivalIso: string, bookedOnIso: string, weeksBefore = 8): boolean {
   return parse(bookedOnIso).getTime() >= parse(balanceDueDate(arrivalIso, weeksBefore)).getTime();
 }
+
+/**
+ * Which season to show by default: the current year's if it exists, otherwise the next one
+ * coming up, otherwise the most recent.
+ */
+export function defaultSeasonYear(years: number[], thisYear: number): number | undefined {
+  if (!years.length) return undefined;
+  if (years.includes(thisYear)) return thisYear;
+  const upcoming = years.filter((y) => y > thisYear).sort((a, b) => a - b);
+  return upcoming[0] ?? Math.max(...years);
+}

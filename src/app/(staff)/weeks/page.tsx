@@ -1,6 +1,7 @@
 import Link from "@/components/link";
 import { requireUser } from "@/lib/auth/session";
 import { dateShort } from "@/lib/format";
+import { defaultSeasonYear } from "@/lib/pricing/season";
 import { seasonsList, weekBoard } from "@/lib/queries";
 import { CapacityBar, EmptyState, Pill } from "@/components/badges";
 import { Card, cx, PageHeader } from "@/components/ui";
@@ -32,7 +33,7 @@ export default async function WeeksPage({ searchParams }: PageProps<"/weeks">) {
   const requested = Number(sp.year);
   const year = seasons.some((s) => s.year === requested)
     ? requested
-    : (seasons.find((s) => s.year >= thisYear) ?? seasons[0]).year;
+    : defaultSeasonYear(seasons.map((s) => s.year), thisYear)!;
   const board = (await weekBoard(year))!;
   const today = new Date().toLocaleDateString("en-CA", {
     timeZone: "Europe/London",

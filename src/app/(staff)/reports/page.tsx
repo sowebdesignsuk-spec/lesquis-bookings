@@ -2,6 +2,7 @@ import Link from "@/components/link";
 import { db } from "@/db";
 import { requireUser } from "@/lib/auth/session";
 import { dateShort, money } from "@/lib/format";
+import { defaultSeasonYear } from "@/lib/pricing/season";
 import { seasonsList } from "@/lib/queries";
 import { seasonReport, type SourceRow } from "@/lib/reports/service";
 import { EmptyState, Pill } from "@/components/badges";
@@ -82,8 +83,8 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   await requireUser(["admin", "staff"]);
   const seasons = await seasonsList();
   const { year: yearParam } = await searchParams;
-  const thisYear = new Date().getFullYear();
-  const defaultYear = seasons.find((s) => s.year >= thisYear)?.year ?? seasons[0]?.year;
+  const thisYear = Number(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" }).slice(0, 4));
+  const defaultYear = defaultSeasonYear(seasons.map((s) => s.year), thisYear);
   const year = Number(yearParam) || defaultYear;
   const report = year ? await seasonReport(db(), year) : null;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
@@ -172,9 +173,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 
             <div className="space-y-6">
               <Card>
-                <h2 className="text-lg">Rebooking from {year - 1}</h2>
+                <h2 className="text-lg">Rebooking from {report.season.year - 1}</h2>
                 {!report.rebooking ? (
-                  <p className="mt-1 text-sm text-muted">No {year - 1} trips in the system to compare with.</p>
+                  <p className="mt-1 text-sm text-muted">No {report.season.year - 1} trips in the system to compare with.</p>
                 ) : (
                   <>
                     <p className="mt-1 text-sm">

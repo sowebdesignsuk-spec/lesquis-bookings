@@ -109,3 +109,13 @@ describe("quotes", () => {
     expect(formatPence(94_500)).toBe("£945.00");
   });
 });
+
+describe("default season", () => {
+  it("shows the current year, else the next one, else the latest", async () => {
+    const { defaultSeasonYear } = await import("./season");
+    expect(defaultSeasonYear([2027, 2026], 2026)).toBe(2026);
+    expect(defaultSeasonYear([2028, 2027], 2026)).toBe(2027);
+    expect(defaultSeasonYear([2025, 2024], 2026)).toBe(2025);
+    expect(defaultSeasonYear([], 2026)).toBeUndefined();
+  });
+});
