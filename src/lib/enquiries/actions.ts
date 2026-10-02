@@ -12,6 +12,7 @@ import {
   createEnquiry,
   EnquiryError,
   releaseEnquiry,
+  updateEnquiry,
   updateEnquiryStatus,
 } from "./service";
 
@@ -112,4 +113,21 @@ export async function addEnquiryNoteAction(_prev: ActionState, fd: FormData): Pr
   }
   revalidatePath(`/enquiries/${id}`);
   return { ok: true, message: "Note added." };
+}
+
+const editSchema = newSchema.omit({ source: true, message: true, assignToMe: true }).extend({ enquiryId: z.uuid() });
+
+export async function updateEnquiryAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser([...STAFF]);
+  const parsed = editSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message };
+  const { enquiryId, ...v } = parsed.data;
+  try {
+    const r = await updateEnquiry(db(), enquiryId, { ...v, arrivalDate: v.arrivalDate || null }, { id: user.id, label: user.email });
+    revalidatePath(`/enquiries/${enquiryId}`);
+    revalidatePath("/enquiries");
+    return { ok: true, message: r.changed ? "Saved. Availability below is updated." : "No changes to save." };
+  } catch (e) {
+    return fail(e);
+  }
 }

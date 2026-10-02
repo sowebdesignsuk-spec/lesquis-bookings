@@ -118,3 +118,55 @@ export async function addEnquiryNote(db: Database, enquiryId: string, note: stri
   if (!note.trim()) throw new EnquiryError("The note is empty.");
   await db.insert(schema.activity).values({ action: "note", enquiryId, note: note.trim(), actorUserId: actor.id, actorLabel: actor.label });
 }
+
+export interface EnquiryEdit {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string | null;
+  arrivalDate?: string | null;
+  lakePreference: NewEnquiryInput["lakePreference"];
+  anglers: number;
+  nonAnglers: number;
+}
+
+/** Staff correct an enquiry's details (e.g. the customer rings to add two more anglers). */
+export async function updateEnquiry(db: Database, enquiryId: string, input: EnquiryEdit, actor: Actor) {
+  if (input.anglers < 1) throw new EnquiryError("At least one angler is needed.");
+  const [current] = await db.select().from(schema.enquiries).where(eq(schema.enquiries.id, enquiryId));
+  if (!current) throw new EnquiryError("Enquiry not found.");
+  if (current.status === "converted") throw new EnquiryError("This enquiry has become a booking. Change the booking instead.");
+  let packageType = current.packageType;
+  const arrivalDate = input.arrivalDate || null;
+  if (arrivalDate !== current.arrivalDate) {
+    const [week] = arrivalDate
+      ? await db.select().from(schema.tripWeeks).where(eq(schema.tripWeeks.arrivalDate, arrivalDate))
+      : [];
+    packageType = week?.packageType ?? null;
+  }
+  const next = {
+    firstName: input.firstName.trim(),
+    lastName: input.lastName.trim(),
+    email: input.email.trim().toLowerCase(),
+    phone: input.phone?.trim() || null,
+    arrivalDate,
+    lakePreference: input.lakePreference,
+    anglers: input.anglers,
+    nonAnglers: input.nonAnglers,
+  };
+  const changes: Record<string, { from: unknown; to: unknown }> = {};
+  for (const [k, v] of Object.entries(next)) {
+    const before = current[k as keyof typeof next];
+    if (before !== v) changes[k] = { from: before, to: v };
+  }
+  if (!Object.keys(changes).length) return { changed: 0 };
+  await db.update(schema.enquiries).set({ ...next, packageType }).where(eq(schema.enquiries.id, enquiryId));
+  await db.insert(schema.activity).values({
+    action: "enquiry.updated",
+    enquiryId,
+    details: { changes },
+    actorUserId: actor.id,
+    actorLabel: actor.label,
+  });
+  return { changed: Object.keys(changes).length };
+}

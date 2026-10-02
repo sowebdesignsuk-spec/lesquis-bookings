@@ -6,6 +6,7 @@ import {
   addEnquiryNoteAction,
   claimEnquiryAction,
   releaseEnquiryAction,
+  updateEnquiryAction,
   updateEnquiryStatusAction,
 } from "@/lib/enquiries/actions";
 import { BOOKING_TYPE_LABELS, dateLong, dateTime, ENQUIRY_STATUS_LABELS, LAKE_PREFERENCE_LABELS } from "@/lib/format";
@@ -86,6 +87,69 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
             {e.shownBookable !== null && (
               <p className="mt-3 text-xs text-muted">The website showed this week as {e.shownBookable ? "bookable" : "not available"}.</p>
             )}
+            {!booking && e.status !== "converted" && (
+              <details className="group mt-4 rounded-xl border border-line" open={false}>
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-brand">
+                  <span>Edit details (party size, week, lake, contact)</span>
+                  <span className="text-muted group-open:rotate-180" aria-hidden="true">▾</span>
+                </summary>
+                <div className="border-t border-line p-4">
+                  <ActionForm action={updateEnquiryAction} submitLabel="Save changes">
+                    <input type="hidden" name="enquiryId" value={e.id} />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="block">
+                        <Label>Anglers</Label>
+                        <Input name="anglers" type="number" min={1} max={30} defaultValue={e.anglers} required />
+                      </label>
+                      <label className="block">
+                        <Label hint="don't use fishing places">Non-anglers</Label>
+                        <Input name="nonAnglers" type="number" min={0} max={20} defaultValue={e.nonAnglers} required />
+                      </label>
+                      <label className="block">
+                        <Label>Arrival Saturday</Label>
+                        <Select name="arrivalDate" defaultValue={e.arrivalDate ?? ""}>
+                          <option value="">Not decided</option>
+                          {e.arrivalDate && !weeks.some((w) => w.arrivalDate === e.arrivalDate) && (
+                            <option value={e.arrivalDate}>{dateLong(e.arrivalDate)}</option>
+                          )}
+                          {weeks.map((w) => (
+                            <option key={w.arrivalDate} value={w.arrivalDate}>
+                              {dateLong(w.arrivalDate)} — {PACKAGE_LABELS[w.packageType]}
+                            </option>
+                          ))}
+                        </Select>
+                      </label>
+                      <label className="block">
+                        <Label>Lake preference</Label>
+                        <Select name="lakePreference" defaultValue={e.lakePreference}>
+                          {Object.entries(LAKE_PREFERENCE_LABELS).map(([k, v]) => (
+                            <option key={k} value={k}>
+                              {v}
+                            </option>
+                          ))}
+                        </Select>
+                      </label>
+                      <label className="block">
+                        <Label>First name</Label>
+                        <Input name="firstName" defaultValue={e.firstName} required />
+                      </label>
+                      <label className="block">
+                        <Label>Last name</Label>
+                        <Input name="lastName" defaultValue={e.lastName} required />
+                      </label>
+                      <label className="block">
+                        <Label>Email</Label>
+                        <Input name="email" type="email" defaultValue={e.email} required />
+                      </label>
+                      <label className="block">
+                        <Label>Phone</Label>
+                        <Input name="phone" defaultValue={e.phone ?? ""} />
+                      </label>
+                    </div>
+                  </ActionForm>
+                </div>
+              </details>
+            )}
           </Card>
 
           {check?.week && check.left && (
@@ -127,7 +191,11 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
                 again when you save.
               </p>
               <div className="mt-4">
-                <ActionForm action={createBookingAction} submitLabel="Create provisional booking">
+                <ActionForm
+                  key={`${e.anglers}-${e.nonAnglers}-${e.arrivalDate}-${e.lakePreference}-${e.email}`}
+                  action={createBookingAction}
+                  submitLabel="Create provisional booking"
+                >
                   <input type="hidden" name="enquiryId" value={e.id} />
                   <div className="grid gap-4 sm:grid-cols-2">
                     <label className="block">
@@ -175,6 +243,10 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
                     initialAnglers={[`${e.firstName} ${e.lastName}`, ...Array(Math.max(0, e.anglers - 1)).fill(null)]}
                     initialNonAnglers={Array(e.nonAnglers).fill(null)}
                   />
+                  <p className="-mt-1 text-xs text-muted">
+                    Names and extra people added here are saved when you create the booking. To change the enquiry itself
+                    (and the availability check above), use <strong>Edit details</strong> in the Request box.
+                  </p>
                   <details className="rounded-xl bg-canvas p-3 text-sm">
                     <summary className="cursor-pointer font-semibold">Price adjustment (optional)</summary>
                     <div className="mt-3 grid gap-3 sm:grid-cols-[140px_1fr]">

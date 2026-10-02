@@ -11,6 +11,7 @@ const ACTION_LABELS: Record<string, string> = {
   "booking.late_payment_needs_review": "Late payment — needs review",
   "payment.recorded": "Payment recorded",
   "enquiry.created": "Enquiry received",
+  "enquiry.updated": "Details changed",
   "tracking.meta_sent": "Sent to Facebook",
   "tracking.meta_failed": "Facebook tracking failed",
   "enquiry.claimed": "Picked up",
@@ -39,6 +40,16 @@ function summary(action: string, d: Record<string, unknown> | null): string | nu
       return `${plural(Number(d.anglers), "angler")}, ${plural(Number(d.nonAnglers), "non-angler")} · total ${money(d.totalPence)} · deposit ${money(d.depositPence)}`;
     case "payment.recorded":
       return `${money(d.amountPence)} ${String(d.kind)} by ${String(d.method).replace("_", " ")}${d.reference ? ` · ref ${d.reference}` : ""}`;
+    case "enquiry.updated": {
+      const labels: Record<string, string> = {
+        anglers: "anglers", nonAnglers: "non-anglers", arrivalDate: "arrival", lakePreference: "lake",
+        firstName: "first name", lastName: "last name", email: "email", phone: "phone",
+      };
+      const ch = (d.changes ?? {}) as Record<string, { from: unknown; to: unknown }>;
+      return Object.entries(ch)
+        .map(([k, v]) => `${labels[k] ?? k} ${String(v.from ?? "—").replaceAll("_", " ")} → ${String(v.to ?? "—").replaceAll("_", " ")}`)
+        .join(" · ");
+    }
     case "tracking.meta_sent":
       return `${String(d.event)} event`;
     case "tracking.meta_failed":
