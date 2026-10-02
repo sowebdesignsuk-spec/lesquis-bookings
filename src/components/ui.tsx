@@ -16,15 +16,15 @@ export function Button({
   ...p
 }: ComponentProps<"button"> & { variant?: "primary" | "secondary" | "danger" | "ghost" }) {
   const styles = {
-    primary: "bg-brand text-white hover:bg-brand-dark",
-    secondary: "border border-line bg-surface text-ink hover:bg-canvas",
-    danger: "bg-accent text-white hover:opacity-90",
-    ghost: "text-brand hover:bg-canvas",
+    primary: "border-transparent bg-brand text-white hover:bg-brand-dark",
+    secondary: "border-line bg-surface text-ink hover:bg-canvas",
+    danger: "border-transparent bg-accent text-white hover:opacity-90",
+    ghost: "border-transparent text-brand hover:bg-canvas",
   }[variant];
   return (
     <button
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-[var(--radius-pill)] px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center gap-2 rounded-[var(--radius-pill)] border px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
         styles,
         className,
       )}
