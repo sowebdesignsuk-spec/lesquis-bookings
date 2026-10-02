@@ -87,9 +87,12 @@ export const sessions = pgTable("sessions", {
   createdAt: createdAt(),
 });
 
+export const linkPurpose = pgEnum("link_purpose", ["staff", "customer"]);
+
 export const magicLinks = pgTable("magic_links", {
   tokenHash: text("token_hash").primaryKey(),
   email: text("email").notNull(),
+  purpose: linkPurpose("purpose").notNull().default("staff"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: timestamp("used_at", { withTimezone: true }),
   createdAt: createdAt(),
@@ -356,3 +359,42 @@ export const activity = pgTable(
   },
   (t) => [index("activity_booking_idx").on(t.bookingId), index("activity_enquiry_idx").on(t.enquiryId)],
 );
+
+/* ---------- Customer portal ---------- */
+
+/** Customer sign-ins are kept completely separate from staff sessions. */
+export const portalSessions = pgTable("portal_sessions", {
+  id: text("id").primaryKey(), // hashed session token
+  customerId: uuid("customer_id")
+    .notNull()
+    .references(() => customers.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
+
+export const requestStatus = pgEnum("customer_request_status", ["open", "done"]);
+
+/** Change requests sent by customers from the portal (staff act on them manually). */
+export const customerRequests = pgTable(
+  "customer_requests",
+  {
+    id: id(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id),
+    message: text("message").notNull(),
+    status: requestStatus("status").notNull().default("open"),
+    resolvedByUserId: uuid("resolved_by_user_id").references(() => users.id),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("customer_requests_booking_idx").on(t.bookingId), index("customer_requests_status_idx").on(t.status)],
+);
+
+/** Editable text shown to customers, e.g. trip information per package. */
+export const contentBlocks = pgTable("content_blocks", {
+  key: text("key").primaryKey(),
+  body: text("body").notNull(),
+  updatedByUserId: uuid("updated_by_user_id").references(() => users.id),
+  updatedAt: updatedAt(),
+});

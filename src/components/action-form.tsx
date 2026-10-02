@@ -17,12 +17,14 @@ export function ActionForm({
   submitLabel = "Save",
   className,
   inline = false,
+  variant,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   children: ReactNode;
   submitLabel?: string;
   className?: string;
   inline?: boolean;
+  variant?: "primary" | "secondary" | "danger";
 }) {
   const [state, formAction, pending] = useActionState(action, {});
 
@@ -36,7 +38,7 @@ export function ActionForm({
     <form onSubmit={onSubmit} className={cx(inline ? "flex flex-wrap items-center gap-2" : "space-y-4", className)}>
       {children}
       <div className={cx("flex items-center gap-3", !inline && "pt-1")}>
-        <Button type="submit" disabled={pending} variant={inline ? "secondary" : "primary"}>
+        <Button type="submit" disabled={pending} variant={variant ?? (inline ? "secondary" : "primary")}>
           {pending ? "Saving…" : submitLabel}
         </Button>
         {state.message && !pending && (

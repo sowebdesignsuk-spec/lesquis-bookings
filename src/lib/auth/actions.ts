@@ -103,6 +103,7 @@ export async function confirmSignIn(formData: FormData): Promise<void> {
     .where(
       and(
         eq(schema.magicLinks.tokenHash, hashToken(token)),
+        eq(schema.magicLinks.purpose, "staff"),
         isNull(schema.magicLinks.usedAt),
         gt(schema.magicLinks.expiresAt, new Date()),
       ),

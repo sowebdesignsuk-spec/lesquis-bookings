@@ -137,7 +137,7 @@ export async function getBooking(id: string) {
     .innerJoin(schema.customers, eq(schema.bookings.customerId, schema.customers.id))
     .where(eq(schema.bookings.id, id));
   if (!row) return null;
-  const [passengers, payments, activity, totals, enquiry, otherBookings] = await Promise.all([
+  const [passengers, payments, activity, totals, enquiry, otherBookings, customerRequests] = await Promise.all([
     db().select().from(schema.passengers).where(eq(schema.passengers.bookingId, id)).orderBy(asc(schema.passengers.position)),
     db().select().from(schema.payments).where(eq(schema.payments.bookingId, id)).orderBy(desc(schema.payments.createdAt)),
     db().select().from(schema.activity).where(eq(schema.activity.bookingId, id)).orderBy(desc(schema.activity.createdAt)),
@@ -150,6 +150,11 @@ export async function getBooking(id: string) {
       .from(schema.bookings)
       .where(and(eq(schema.bookings.customerId, row.customer.id), ne(schema.bookings.id, id)))
       .orderBy(desc(schema.bookings.arrivalDate)),
+    db()
+      .select()
+      .from(schema.customerRequests)
+      .where(eq(schema.customerRequests.bookingId, id))
+      .orderBy(desc(schema.customerRequests.createdAt)),
   ]);
   return {
     ...row,
@@ -160,6 +165,7 @@ export async function getBooking(id: string) {
     paidPence: totals.paidPence,
     enquiry,
     otherBookings,
+    customerRequests,
   };
 }
 
@@ -254,7 +260,8 @@ export async function todayData(userId: string) {
   const today = now.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
   const in14 = new Date(now.getTime() + 14 * 86400_000).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 
-  const [counts, newEnquiries, holds, balances, nextWeek] = await Promise.all([
+  const { openCustomerRequests } = await import("@/lib/portal/service");
+  const [counts, newEnquiries, holds, balances, nextWeek, requests] = await Promise.all([
     enquiryCounts(userId),
     db()
       .select()
@@ -286,6 +293,7 @@ export async function todayData(userId: string) {
       .where(and(gte(schema.tripWeeks.arrivalDate, today), eq(schema.tripWeeks.open, true)))
       .orderBy(asc(schema.tripWeeks.arrivalDate))
       .limit(1),
+    openCustomerRequests(db(), 10),
   ]);
 
   return {
@@ -294,6 +302,7 @@ export async function todayData(userId: string) {
     holds: holds.map((h) => ({ ...h, status: effectiveStatus(h.booking, now) })),
     balances: balances.map((r) => ({ ...r, overdue: (r.booking.balanceDueOn ?? "") < today })),
     nextWeek: nextWeek[0]?.arrivalDate ?? null,
+    requests,
     today,
   };
 }

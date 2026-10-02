@@ -58,12 +58,13 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
         <Stat href="/enquiries?f=unassigned" label="New, unassigned" value={d.counts.newUnassigned} tone="alert" />
         <Stat href="/enquiries?f=mine" label="My enquiries" value={d.counts.mine} />
         <Stat href="/enquiries?f=open" label="Overdue follow-ups" value={d.counts.overdueFollowUps} tone="alert" />
         <Stat href="/bookings?status=provisional" label="Holds ending ≤12h" value={d.holds.length} tone="alert" />
         <Stat href="/bookings?status=confirmed" label="Balances due ≤14d" value={d.balances.length} tone="alert" />
+        <Stat href="#requests" label="Customer requests" value={d.requests.length} tone="alert" />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -149,6 +150,28 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
                       {overdue ? "Overdue · " : "Due "}
                       {b.balanceDueOn && dateShort(b.balanceDueOn)}
                     </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card id="requests">
+          <h2 className="text-lg">Customer requests</h2>
+          <p className="text-xs text-muted">Changes customers have asked for in the portal.</p>
+          {d.requests.length === 0 ? (
+            <div className="mt-3">
+              <EmptyState>No open requests.</EmptyState>
+            </div>
+          ) : (
+            <ul className="mt-3 divide-y divide-line">
+              {d.requests.map(({ request: r, reference, bookingId }) => (
+                <li key={r.id}>
+                  <Link href={`/bookings/${bookingId}`} className="block py-2.5 hover:text-brand">
+                    <span className="font-semibold">{reference}</span>
+                    <span className="block truncate text-sm text-muted">{r.message}</span>
+                    <span className="text-xs text-muted">{relative(r.createdAt, now)}</span>
                   </Link>
                 </li>
               ))}

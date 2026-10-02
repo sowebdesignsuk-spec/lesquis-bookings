@@ -230,3 +230,47 @@ export async function refundAction(_prev: ActionState, fd: FormData): Promise<Ac
     return fail(e);
   }
 }
+
+/* ---------- Customer portal (Phase 5) ---------- */
+
+export async function inviteToPortalAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser([...BOOKING_ROLES]);
+  const bookingId = String(fd.get("bookingId"));
+  const email = String(fd.get("email") ?? "");
+  const { issuePortalLink } = await import("@/lib/portal/links");
+  const r = await issuePortalLink(db(), email, { invited: true });
+  const { schema } = await import("@/db");
+  if (r.status === "sent" || r.status === "screen")
+    await db().insert(schema.activity).values({
+      action: "customer.portal_invited",
+      bookingId,
+      details: { to: email, emailed: r.status === "sent" },
+      actorUserId: user.id,
+      actorLabel: user.email,
+    });
+  revalidatePath(`/bookings/${bookingId}`);
+  switch (r.status) {
+    case "sent":
+      return { ok: true, message: "Portal link emailed to the customer (valid for 24 hours)." };
+    case "screen":
+      return { ok: false, message: "Email isn't set up, so it wasn't sent. Copy this one-time link for the customer:", copy: r.link };
+    case "rate-limited":
+      return { ok: false, message: "Several links were sent recently. Please wait a few minutes." };
+    case "no-account":
+      return { ok: false, message: "No customer record matches this booking's email." };
+    default:
+      return { ok: false, message: "Email isn't set up yet, so the customer can't be sent a link." };
+  }
+}
+
+export async function resolveRequestAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser([...BOOKING_ROLES]);
+  try {
+    const { resolveCustomerRequest } = await import("@/lib/portal/service");
+    const bookingId = await resolveCustomerRequest(db(), String(fd.get("requestId")), actorOf(user));
+    revalidatePath(`/bookings/${bookingId}`);
+    return { ok: true, message: "Marked as done." };
+  } catch (e) {
+    return fail(e);
+  }
+}

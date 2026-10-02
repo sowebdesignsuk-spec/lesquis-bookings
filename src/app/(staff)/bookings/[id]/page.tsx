@@ -7,6 +7,8 @@ import {
   extendHoldAction,
   recordPaymentAction,
   refundAction,
+  inviteToPortalAction,
+  resolveRequestAction,
   sendConfirmationAction,
   sendPaymentLinkAction,
   updateBookingAction,
@@ -33,7 +35,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const data = await getBooking(id);
   if (!data) notFound();
-  const { booking: b, customer: c, status, passengers, payments, activity, paidPence, enquiry, otherBookings } = data;
+  const { booking: b, customer: c, status, passengers, payments, activity, paidPence, enquiry, otherBookings, customerRequests } = data;
 
   const anglers = passengers.filter((p) => p.role === "angler");
   const nonAnglers = passengers.filter((p) => p.role === "non_angler");
@@ -45,6 +47,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const refundedOf = (id: string) =>
     payments.filter((r) => r.kind === "refund" && r.refundOfPaymentId === id).reduce((sum, r) => sum + r.amountPence, 0);
   const cardMode = stripeMode();
+  const openRequests = customerRequests.filter((r) => r.status === "open");
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
   const weeks = canEdit && !closed ? await upcomingWeeks() : [];
   if (canEdit && !closed && !weeks.some((w) => w.arrivalDate === b.arrivalDate))
@@ -365,6 +368,29 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         </div>
 
         <div className="space-y-6">
+          {customerRequests.length > 0 && (
+            <Card className={openRequests.length ? "border-accent/50" : ""}>
+              <h2 className="text-lg">Requests from the customer</h2>
+              <ul className="mt-3 space-y-3">
+                {customerRequests.map((r) => (
+                  <li key={r.id} className="rounded-xl bg-canvas p-3 text-sm">
+                    <p className="whitespace-pre-wrap">{r.message}</p>
+                    <p className="mt-1 text-xs text-muted">
+                      {dateTime(r.createdAt)} · {r.status === "open" ? "Waiting for us" : `Done ${r.resolvedAt ? dateTime(r.resolvedAt) : ""}`}
+                    </p>
+                    {r.status === "open" && canEdit && (
+                      <div className="mt-2">
+                        <ActionForm action={resolveRequestAction} submitLabel="Mark as done" inline>
+                          <input type="hidden" name="requestId" value={r.id} />
+                        </ActionForm>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
           <Card>
             <h2 className="text-lg">Lead contact</h2>
             <p className="mt-2 font-semibold">
@@ -400,6 +426,22 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
               </div>
             )}
           </Card>
+
+          {canEdit && status !== "cancelled" && (
+            <Card>
+              <h2 className="text-lg">Customer portal</h2>
+              <p className="mt-1 text-sm text-muted">
+                {c.firstName} can see this booking online, add party names, pay by card and read the trip information at{" "}
+                <span className="font-semibold">/my</span>.
+              </p>
+              <div className="mt-3">
+                <ActionForm action={inviteToPortalAction} submitLabel="Send portal link" inline>
+                  <input type="hidden" name="bookingId" value={b.id} />
+                  <input type="hidden" name="email" value={c.email} />
+                </ActionForm>
+              </div>
+            </Card>
+          )}
 
           <Card>
             <h2 className="text-lg">Notes & history</h2>

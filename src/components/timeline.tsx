@@ -20,6 +20,10 @@ const ACTION_LABELS: Record<string, string> = {
   "payment.link_created": "Payment link created",
   "payment.refunded": "Refund",
   "email.sent": "Email sent",
+  "customer.names_updated": "Customer updated party names",
+  "customer.request": "Customer request",
+  "customer.request_done": "Customer request marked done",
+  "customer.portal_invited": "Portal link sent",
   note: "Note",
 };
 

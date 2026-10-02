@@ -251,3 +251,18 @@ export async function updateStaff(_prev: ActionState, formData: FormData): Promi
   revalidatePath("/settings/staff");
   return { ok: true, message: "Saved" };
 }
+
+/* ---------- Trip information (customer portal) ---------- */
+
+export async function saveTripInfoAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser(["admin"]);
+  const pkg = formData.get("packageType") === "self_drive" ? "self_drive" : "full_package";
+  const { saveTripInfo } = await import("@/lib/portal/service");
+  try {
+    await saveTripInfo(db(), pkg, String(formData.get("body") ?? ""), { id: user.id, label: user.email });
+  } catch (e) {
+    return fail((e as Error).message);
+  }
+  revalidatePath("/settings/trip-info");
+  return { ok: true, message: "Saved. Customers see this straight away." };
+}

@@ -175,3 +175,20 @@ ${signOff}`,
   }\n\nYour party:\n${i.party.map((p) => `- ${p}`).join("\n")}\n\nThe Les Quis team · +44 (0)7711 594854`;
   return { subject, html, text };
 }
+
+export function portalLinkEmail(i: { firstName: string; link: string; minutes: number; invited: boolean }) {
+  const subject = i.invited ? "Manage your Les Quis booking online" : "Your Les Quis sign-in link";
+  const html = layout(
+    `Hi ${i.firstName}`,
+    `<p style="line-height:1.6">${
+      i.invited
+        ? "You can now see your booking online: check your dates and what's been paid, add the names of everyone in your party, pay securely by card and read your trip information."
+        : "Use the button below to see your Les Quis booking."
+    }</p>
+${button(i.link, "View my booking")}
+<p style="line-height:1.6;font-size:13px;color:#6b7280">This link works once and expires in ${i.minutes} minutes. You can always get a new one at the sign-in page using this email address.</p>
+${signOff}`,
+  );
+  const text = `Hi ${i.firstName},\n\nView your Les Quis booking: ${i.link}\n\nThe link works once and expires in ${i.minutes} minutes.\n\nThe Les Quis team · +44 (0)7711 594854`;
+  return { subject, html, text };
+}

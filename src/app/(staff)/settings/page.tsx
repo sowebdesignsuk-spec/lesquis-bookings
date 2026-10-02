@@ -12,6 +12,11 @@ export default async function SettingsPage() {
     },
     { href: "/settings/staff", title: "Staff", text: "Add staff, choose their role, or remove access." },
     {
+      href: "/settings/trip-info",
+      title: "Trip information",
+      text: "What customers read in their online booking: pick-up, travel, food, bait and the swim draw.",
+    },
+    {
       href: "/settings/website",
       title: "Website widget",
       text: "Get the code that puts the booking calendar and enquiry form on lesquis.com.",
