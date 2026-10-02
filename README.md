@@ -11,18 +11,14 @@ The full specification lives in the claude.ai project ("Les Quis Booking System"
 - **Vitest** for automated tests
 - Later phases: Stripe (payments), Resend (email), Vercel Cron (reminders and hold tidy-up)
 
-## How changes are made: branches and previews
+## How changes are made
 
-`main` is **production**. Nothing is committed to it directly.
+Changes are committed straight to `main` (agreed 2 October 2026). Every push to `main`:
 
-1. Every change is made on its own branch:
-   - `phase-N/<topic>` for planned phase work, e.g. `phase-1/foundation`
-   - `feature/<topic>` for additions, e.g. `feature/waitlist-alerts`
-   - `fix/<topic>` for bug fixes, e.g. `fix/hold-expiry`
-2. Push the branch and open a **pull request into `main`**.
-3. GitHub Actions runs type checks, lint and tests. Vercel builds a **preview deployment** with its own Neon database branch.
-4. Review the preview link on the pull request.
-5. Merge when the checks pass and the preview is approved. `main` then deploys to production automatically.
+1. Runs GitHub Actions: type checks, lint and all tests, including the database tests against a real Postgres.
+2. Deploys to **production** on Vercel, applying any new database migrations first.
+
+All tests are run locally before each push. If you need a safe place to try something risky, push a branch: Vercel builds it as a separate preview with its own database branch.
 
 ## Key code
 
@@ -32,6 +28,11 @@ The full specification lives in the claude.ai project ("Les Quis Booking System"
 | `src/lib/capacity/status.ts` | Booking statuses, 48-hour holds, expiry worked out at read time |
 | `src/lib/pricing/` | Seasons, Saturdays, package by month, quotes in pence, balance due dates |
 | `src/db/schema.ts` | Database tables |
+| `src/lib/bookings/service.ts` | Every booking change (locked per week), payments recording |
+| `src/lib/public/` | Website widget availability (yes/no only) and enquiries |
+| `src/lib/payments/` | Stripe payment links, webhook, refunds |
+| `src/lib/portal/` | Customer portal: sign-in, names, requests, trip info |
+| `src/lib/jobs/daily.ts` | Daily cron: expire holds, balance reminders |
 | `drizzle/` | Generated SQL migrations |
 
 ## Local development
