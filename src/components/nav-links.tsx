@@ -37,7 +37,7 @@ function Icon({ name }: { name: NavIcon }) {
 export function NavLinks({ items }: { items: NavItem[] }) {
   const path = usePathname();
   return (
-    <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 text-sm [scrollbar-width:none]">
+    <nav className="flex flex-wrap gap-1 text-sm xl:flex-nowrap">
       {items.map((item) => {
         const active = item.href === "/" ? path === "/" : path.startsWith(item.href);
         if (item.soon)
@@ -52,7 +52,7 @@ export function NavLinks({ items }: { items: NavItem[] }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cx(
-              "flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 font-semibold transition",
+              "flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 font-semibold transition 2xl:px-3.5",
               active ? "bg-white text-brand shadow-sm" : "text-white/85 hover:bg-white/15 hover:text-white",
             )}
           >

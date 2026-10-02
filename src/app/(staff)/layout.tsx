@@ -44,27 +44,25 @@ export default async function StaffLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <StagingBanner />
-      <header className="sticky top-0 z-30 bg-gradient-to-r from-[var(--lq-blue-dark)] to-[var(--lq-blue)] text-white shadow-md print:static print:shadow-none">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5 sm:px-6 lg:flex-nowrap lg:px-8">
+      <header className="z-30 xl:sticky xl:top-0 bg-gradient-to-r from-[var(--lq-blue-dark)] to-[var(--lq-blue)] text-white shadow-md print:static print:shadow-none">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8 xl:flex-nowrap">
           <Link href="/" className="flex items-center gap-2 font-[family-name:var(--font-display)] text-xl font-extrabold tracking-tight">
             <span className="grid size-8 place-items-center rounded-lg bg-white text-sm text-brand shadow-sm">LQ</span>
             <span>
-              Les Quis <span className="font-semibold text-white/75">Bookings</span>
+              Les Quis <span className="font-semibold text-white/75 xl:hidden 2xl:inline">Bookings</span>
             </span>
           </Link>
-          <div className="order-3 w-full min-w-0 lg:order-none lg:w-auto lg:flex-1">
+          <div className="order-3 w-full min-w-0 xl:order-none xl:w-auto xl:flex-1">
             <NavLinks items={items} />
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2 text-sm">
-            <span className="flex items-center gap-2" title={`${who} · ${ROLE_LABELS[user.role]}`}>
+            <span className="flex items-center" title={`Signed in as ${who} (${ROLE_LABELS[user.role]})`} aria-label={`Signed in as ${who}`}>
               <span className="grid size-8 place-items-center rounded-full bg-white/20 text-xs font-bold">{initials}</span>
-              <span className="hidden leading-tight 2xl:block">
-                <span className="block max-w-48 truncate font-semibold">{who}</span>
-                <span className="text-xs text-white/70">{ROLE_LABELS[user.role]}</span>
-              </span>
             </span>
             <form action={signOut}>
-              <button className="rounded-full border border-white/40 px-3.5 py-1.5 font-semibold text-white hover:bg-white/15">Sign out</button>
+              <button title="Sign out" className="rounded-full border border-white/40 px-3.5 py-1.5 font-semibold whitespace-nowrap text-white hover:bg-white/15">
+                Sign out
+              </button>
             </form>
           </div>
         </div>
