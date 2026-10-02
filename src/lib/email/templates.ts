@@ -107,10 +107,19 @@ export function paymentRequestEmail(i: {
   balanceDue?: string | null;
   bank?: EmailBankDetails | null;
   cardOffered?: boolean;
+  /** Sent automatically the day before a hold runs out. */
+  reminder?: boolean;
 }) {
   const isDeposit = i.kind === "deposit";
-  const subject = isDeposit ? `Your Les Quis deposit — booking ${i.reference}` : `Your Les Quis balance — booking ${i.reference}`;
-  const intro = isDeposit
+  const holdReminder = isDeposit && i.reminder && i.holdEnds;
+  const subject = holdReminder
+    ? `Reminder: your places are held until ${i.holdEnds} — booking ${i.reference}`
+    : isDeposit
+      ? `Your Les Quis deposit — booking ${i.reference}`
+      : `Your Les Quis balance — booking ${i.reference}`;
+  const intro = holdReminder
+    ? `Just a friendly reminder: we're holding places for your party for the week arriving <strong>${escape(i.arrival)}</strong> until <strong>${escape(i.holdEnds!)}</strong>. After that they're released to other anglers. To secure them, please pay the deposit (or the full amount) before then. If you've already paid, thank you, and please ignore this email.`
+    : isDeposit
     ? `Great news — we're holding places for your party for the week arriving <strong>${escape(i.arrival)}</strong>. To secure them, please pay the deposit${
         i.holdEnds ? ` by <strong>${escape(i.holdEnds)}</strong>, when the hold ends` : ""
       }. You're welcome to pay the full amount instead if you prefer.`
@@ -240,4 +249,83 @@ ${signOff}`,
   );
   const text = `Hi ${i.firstName},\n\nView your Les Quis booking: ${i.link}\n\nThe link works once and expires in ${i.minutes} minutes.\n\nThe Les Quis team · +44 (0)7711 594854`;
   return withPortalLink({ subject, html, text }, null); // the email itself is the portal link
+}
+
+export function partyNamesReminderEmail(i: { firstName: string; reference: string; arrival: string; missing: number; lockDate: string; link: string }) {
+  const subject = `Who's coming? Add your party names — Les Quis ${i.reference}`;
+  const html = layout(
+    `Hi ${i.firstName}`,
+    `<p style="line-height:1.6">Your holiday arriving <strong>${escape(i.arrival)}</strong> is getting close. We still need the name${
+      i.missing === 1 ? "" : "s"
+    } of <strong>${i.missing} ${i.missing === 1 ? "person" : "people"}</strong> in your party, for the travel and swim draw lists.</p>
+<p style="line-height:1.6">Please add them online by <strong>${escape(i.lockDate)}</strong>. It only takes a minute.</p>
+${button(i.link, "Add party names")}
+${signOff}`,
+  );
+  const text = `Hi ${i.firstName},\n\nYour holiday arriving ${i.arrival} is getting close. We still need ${i.missing} name${
+    i.missing === 1 ? "" : "s"
+  } for your party. Please add them by ${i.lockDate}: ${i.link}\n\nThe Les Quis team · +44 (0)7711 594854`;
+  return { subject, html, text };
+}
+
+export function postTripEmail(i: {
+  firstName: string;
+  reviewUrl: string | null;
+  rebook: { link: string; arrival: string } | null;
+}) {
+  const subject = "Thanks for fishing with us at Les Quis";
+  const reviewBlock = i.reviewUrl
+    ? `<p style="line-height:1.6">If you enjoyed your week, a quick review would mean a lot to us and helps other anglers find us.</p>
+<p style="margin:16px 0"><a href="${escape(i.reviewUrl)}" style="background:${BLUE};color:#fff;text-decoration:none;padding:11px 22px;border-radius:15px;font-weight:700;display:inline-block">Leave a review</a></p>`
+    : "";
+  const rebookBlock = i.rebook
+    ? `<p style="line-height:1.6;margin-top:22px;background:#f5f8fa;border-radius:12px;padding:14px"><strong>Same week next year?</strong><br>Most of our anglers come back, and the best weeks go early. The same week next year arrives <strong>${escape(
+        i.rebook.arrival,
+      )}</strong>. Ask us to put your party down for it in one click.</p>
+${button(i.rebook.link, "Rebook the same week")}`
+    : "";
+  const html = layout(
+    `Thanks, ${i.firstName}`,
+    `<p style="line-height:1.6">We hope you had a great week on the bank, and that you're home safely with some good photos. Thank you for choosing Les Quis.</p>
+${reviewBlock}${rebookBlock}${signOff}`,
+  );
+  const text = `Thanks, ${i.firstName}.\n\nWe hope you had a great week at Les Quis.${
+    i.reviewUrl ? `\n\nIf you enjoyed it, a quick review would mean a lot: ${i.reviewUrl}` : ""
+  }${i.rebook ? `\n\nSame week next year? It arrives ${i.rebook.arrival}. Rebook in one click: ${i.rebook.link}` : ""}\n\nThe Les Quis team · +44 (0)7711 594854`;
+  return { subject, html, text };
+}
+
+export interface DigestSection {
+  title: string;
+  items: Array<{ text: string; href: string }>;
+  empty?: string;
+}
+
+export function staffDigestEmail(i: { date: string; sections: DigestSection[]; appUrl: string }) {
+  const total = i.sections.reduce((n, s) => n + s.items.length, 0);
+  const subject = total ? `Les Quis today: ${total} thing${total === 1 ? "" : "s"} to look at` : "Les Quis today: nothing urgent";
+  const body = i.sections
+    .filter((s) => s.items.length || s.empty)
+    .map(
+      (s) => `<p style="margin:18px 0 6px;font-weight:700">${escape(s.title)}${s.items.length ? ` (${s.items.length})` : ""}</p>${
+        s.items.length
+          ? `<ul style="margin:0;padding-left:18px;line-height:1.7;font-size:14px">${s.items
+              .slice(0, 10)
+              .map((it) => `<li><a href="${escape(it.href)}" style="color:${BLUE}">${escape(it.text)}</a></li>`)
+              .join("")}${s.items.length > 10 ? `<li>…and ${s.items.length - 10} more</li>` : ""}</ul>`
+          : `<p style="margin:0;font-size:14px;color:#6b7280">${escape(s.empty!)}</p>`
+      }`,
+    )
+    .join("");
+  const html = layout(
+    `Good morning`,
+    `<p style="line-height:1.6;color:#6b7280;margin:-8px 0 0">${escape(i.date)}</p>${body}
+${button(i.appUrl, "Open Les Quis Bookings")}
+<p style="font-size:12px;color:#6b7280">You get this because you're on the staff list. Admins can turn it off in Settings → Automatic emails.</p>`,
+  );
+  const text = `Les Quis today — ${i.date}\n\n${i.sections
+    .filter((s) => s.items.length || s.empty)
+    .map((s) => `${s.title}${s.items.length ? ` (${s.items.length})` : ""}\n${s.items.length ? s.items.map((it) => `- ${it.text}`).join("\n") : s.empty}`)
+    .join("\n\n")}\n\n${i.appUrl}`;
+  return { subject, html, text };
 }

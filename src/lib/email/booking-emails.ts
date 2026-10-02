@@ -28,7 +28,7 @@ async function loadBooking(db: Database, bookingId: string) {
   return row;
 }
 
-async function deliver(
+export async function deliver(
   db: Database,
   bookingId: string,
   template: string,
@@ -64,7 +64,7 @@ export async function sendPaymentRequest(
   bookingId: string,
   kind: RequestKind,
   actor: Actor,
-  options: { email: boolean; template?: string } = { email: true },
+  options: { email: boolean; template?: string; reminder?: boolean } = { email: true },
 ): Promise<EmailOutcome & { link: string; owedPence: number }> {
   const { token, owedPence } = await createPaymentRequest(db, bookingId, kind, actor);
   const link = `${appUrl()}/pay/${token}`;
@@ -84,6 +84,7 @@ export async function sendPaymentRequest(
     link,
     holdEnds: kind === "deposit" && b.holdExpiresAt ? londonDateTime(b.holdExpiresAt) : null,
     balanceDue: b.balanceDueOn ? dateLong(b.balanceDueOn) : null,
+    reminder: options.reminder,
   });
   const outcome = await deliver(db, bookingId, options.template ?? `${kind}_request`, { to: c.email, ...mail }, actor);
   return { ...outcome, link, owedPence };

@@ -74,8 +74,31 @@ export async function sendBalanceReminders(db: Database, now: Date = new Date())
   return { sent };
 }
 
+/** Runs one step; a failure is logged and reported without stopping the other steps. */
+async function step<T>(name: string, fn: () => Promise<T>): Promise<T | { error: string }> {
+  try {
+    return await fn();
+  } catch (e) {
+    console.error(`[cron] ${name} failed`, e);
+    return { error: (e as Error).message };
+  }
+}
+
 export async function runDailyJobs(db: Database, now: Date = new Date()) {
-  const expired = await expireHolds(db, now);
-  const reminders = await sendBalanceReminders(db, now);
-  return { expired, reminders };
+  const { getAutomationSettings } = await import("@/lib/automations/settings");
+  const { completeFinishedTrips, sendHoldReminders, sendPartyNamesReminders, sendPostTripEmails } = await import("./followups");
+  const { sendStaffDigest } = await import("./digest");
+  const settings = await getAutomationSettings(db);
+  const emailReady = !!process.env.RESEND_API_KEY || process.env.NODE_ENV !== "production";
+  const skip = { skipped: "off or email not configured" } as const;
+
+  const expired = await step("expire holds", () => expireHolds(db, now));
+  const completed = await step("complete trips", () => completeFinishedTrips(db, now));
+  const holdReminders = settings.holdReminder && emailReady ? await step("hold reminders", () => sendHoldReminders(db, now)) : skip;
+  const reminders = settings.balanceReminders ? await step("balance reminders", () => sendBalanceReminders(db, now)) : skip;
+  const partyNames =
+    settings.partyNamesReminder && emailReady ? await step("party names", () => sendPartyNamesReminders(db, settings, now)) : skip;
+  const postTrip = settings.postTrip && emailReady ? await step("post-trip", () => sendPostTripEmails(db, settings, now)) : skip;
+  const digest = settings.staffDigest && emailReady ? await step("staff digest", () => sendStaffDigest(db, now)) : skip;
+  return { expired, completed, holdReminders, reminders, partyNames, postTrip, digest };
 }

@@ -16,6 +16,11 @@ export default async function SettingsPage() {
       text: "Your bank details for transfers, and whether customers can pay deposits or balances by card.",
     },
     {
+      href: "/settings/emails",
+      title: "Automatic emails",
+      text: "Reminders, the after-trip thank you with \"same week next year?\", your review link and the staff morning summary.",
+    },
+    {
       href: "/settings/facebook",
       title: "Facebook tracking",
       text: "Connect your Meta Pixel so Facebook and Instagram ads get credit for enquiries and bookings.",

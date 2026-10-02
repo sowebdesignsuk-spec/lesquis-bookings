@@ -54,7 +54,7 @@ export const enquiryStatus = pgEnum("enquiry_status", [
   "converted",
   "closed",
 ]);
-export const enquirySource = pgEnum("enquiry_source", ["website", "phone", "email", "staff"]);
+export const enquirySource = pgEnum("enquiry_source", ["website", "phone", "email", "staff", "returning"]);
 export const passengerRole = pgEnum("passenger_role", ["angler", "non_angler"]);
 export const userRole = pgEnum("user_role", ["admin", "staff", "bailiff", "customer"]);
 export const paymentKind = pgEnum("payment_kind", ["deposit", "balance", "adjustment", "refund"]);
@@ -192,6 +192,8 @@ export const enquiries = pgTable(
     waitlistRequested: boolean("waitlist_requested").notNull().default(false),
     /** Where the visitor came from: fbclid, UTM tags, Meta browser ids, landing page. */
     attribution: jsonb("attribution"),
+    /** A returning customer asked to rebook from this earlier booking. */
+    rebookOfBookingId: uuid("rebook_of_booking_id"),
     assignedToUserId: uuid("assigned_to_user_id").references(() => users.id),
     followUpOn: date("follow_up_on"),
     customerId: uuid("customer_id").references(() => customers.id),
@@ -411,3 +413,24 @@ export const appSettings = pgTable("app_settings", {
   updatedByUserId: uuid("updated_by_user_id").references(() => users.id),
   updatedAt: updatedAt(),
 });
+
+/**
+ * "Same week next year?" links sent after a trip. The customer opens the link (no sign-in)
+ * and asks to rebook in one click, which creates a returning-customer enquiry.
+ */
+export const rebookOffers = pgTable(
+  "rebook_offers",
+  {
+    id: id(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id),
+    tokenHash: text("token_hash").notNull(),
+    /** The Saturday offered (same week next year). */
+    arrivalDate: date("arrival_date").notNull(),
+    enquiryId: uuid("enquiry_id").references(() => enquiries.id),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("rebook_offers_token_unique").on(t.tokenHash), uniqueIndex("rebook_offers_booking_unique").on(t.bookingId)],
+);

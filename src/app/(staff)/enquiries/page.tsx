@@ -78,6 +78,9 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/enquir
                       <p className="font-semibold">
                         {e.firstName} {e.lastName}
                         {e.waitlistRequested && <span className="ml-2 text-xs font-semibold text-warn">asked for waitlist</span>}
+                        {e.source === "returning" && (
+                          <span className="ml-2 rounded-full bg-ok/10 px-2 py-0.5 text-xs font-semibold text-ok">Returning</span>
+                        )}
                         {isFromMeta(e.attribution as Attribution | null) && (
                           <span className="ml-2 rounded-full bg-[#e7f0ff] px-2 py-0.5 text-xs font-semibold text-[#1d4fbf]">
                             {sourceLabel(e.attribution as Attribution)?.startsWith("Instagram") ? "Instagram" : "Facebook"}
@@ -85,7 +88,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/enquir
                         )}
                       </p>
                       <p className="text-xs text-muted">
-                        {e.source} · {relative(e.createdAt)} · {dateTime(e.createdAt)}
+                        {e.source === "returning" ? "returning customer" : e.source} · {relative(e.createdAt)} · {dateTime(e.createdAt)}
                       </p>
                     </div>
                     <div className="text-sm">

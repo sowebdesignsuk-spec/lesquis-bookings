@@ -7,7 +7,7 @@ import type { EnquiryStatus } from "@/lib/format";
 export class EnquiryError extends Error {}
 
 export interface NewEnquiryInput {
-  source: "website" | "phone" | "email" | "staff";
+  source: "website" | "phone" | "email" | "staff" | "returning";
   firstName: string;
   lastName: string;
   email: string;

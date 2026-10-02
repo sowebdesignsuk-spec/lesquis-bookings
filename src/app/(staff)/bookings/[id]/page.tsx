@@ -16,6 +16,10 @@ import {
   updateBookingAction,
 } from "@/lib/bookings/actions";
 import { stripeMode } from "@/lib/payments/stripe";
+import { sendRebookOfferAction } from "@/lib/rebook/actions";
+import { sameWeekNextYear } from "@/lib/rebook/service";
+import { db, schema } from "@/db";
+import { eq } from "drizzle-orm";
 import { BOOKING_TYPE_LABELS, dateLong, dateShort, dateTime, money, relative } from "@/lib/format";
 import { departureDate, PACKAGE_LABELS } from "@/lib/pricing/season";
 import { getBooking } from "@/lib/queries";
@@ -52,6 +56,10 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const openRequests = customerRequests.filter((r) => r.status === "open");
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
   const weeks = canEdit && !closed ? await upcomingWeeks() : [];
+  const tripOver = departureDate(b.arrivalDate) <= today && status !== "cancelled" && status !== "expired";
+  const [rebookOffer] = tripOver
+    ? await db().select().from(schema.rebookOffers).where(eq(schema.rebookOffers.bookingId, b.id))
+    : [];
   if (canEdit && !closed && !weeks.some((w) => w.arrivalDate === b.arrivalDate))
     weeks.unshift({ arrivalDate: b.arrivalDate, packageType: b.packageType, open: true });
 
@@ -470,6 +478,38 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                   <input type="hidden" name="email" value={c.email} />
                 </ActionForm>
               </div>
+            </Card>
+          )}
+
+          {canEdit && tripOver && (
+            <Card>
+              <h2 className="text-lg">Same week next year</h2>
+              {rebookOffer?.usedAt ? (
+                <p className="mt-1 text-sm">
+                  {c.firstName} has asked to rebook for {dateLong(rebookOffer.arrivalDate)}.{" "}
+                  {rebookOffer.enquiryId && (
+                    <Link href={`/enquiries/${rebookOffer.enquiryId}`} className="font-semibold text-brand underline">
+                      Open the enquiry
+                    </Link>
+                  )}
+                </p>
+              ) : (
+                <>
+                  <p className="mt-1 text-sm text-muted">
+                    Send {c.firstName} a one-click link to ask for <strong>{dateLong(sameWeekNextYear(b.arrivalDate))}</strong>.
+                    {rebookOffer ? " A link has been sent before; sending again replaces it." : ""}
+                  </p>
+                  <div className="mt-3">
+                    <ActionForm action={sendRebookOfferAction} submitLabel="Send rebooking link" inline>
+                      <input type="hidden" name="bookingId" value={b.id} />
+                      <Select name="send" defaultValue="email" className="w-auto!">
+                        <option value="email">Email it</option>
+                        <option value="copy">Just give me the link</option>
+                      </Select>
+                    </ActionForm>
+                  </div>
+                </>
+              )}
             </Card>
           )}
 

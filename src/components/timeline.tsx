@@ -12,6 +12,8 @@ const ACTION_LABELS: Record<string, string> = {
   "payment.recorded": "Payment recorded",
   "enquiry.created": "Enquiry received",
   "enquiry.updated": "Details changed",
+  "booking.rebook_requested": "Customer asked to rebook next year",
+  "booking.rebook_offered": "Rebooking link sent",
   "tracking.meta_sent": "Sent to Facebook",
   "tracking.meta_failed": "Facebook tracking failed",
   "enquiry.claimed": "Picked up",

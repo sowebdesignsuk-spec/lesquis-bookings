@@ -41,7 +41,7 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
         title={`${e.firstName} ${e.lastName}`}
         intro={
           <>
-            <Link href="/enquiries" className="text-brand underline">Enquiries</Link> · received {dateTime(e.createdAt)} via {e.source}
+            <Link href="/enquiries" className="text-brand underline">Enquiries</Link> · received {dateTime(e.createdAt)} via {e.source === "returning" ? "rebooking link (returning customer)" : e.source}
           </>
         }
         actions={<EnquiryStatusBadge status={e.status} />}
@@ -83,6 +83,14 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
               </div>
             </dl>
             {e.message && <p className="mt-4 whitespace-pre-wrap rounded-xl bg-canvas p-3 text-sm">{e.message}</p>}
+            {e.rebookOfBookingId && (
+              <p className="mt-4 rounded-xl border border-ok/30 bg-ok/5 p-3 text-sm">
+                <strong>Returning customer</strong> asking for the same week again.{" "}
+                <Link href={`/bookings/${e.rebookOfBookingId}`} className="font-semibold text-brand underline">
+                  See their last booking
+                </Link>
+              </p>
+            )}
             <SourceDetails attribution={e.attribution as Attribution | null} />
             {e.shownBookable !== null && (
               <p className="mt-3 text-xs text-muted">The website showed this week as {e.shownBookable ? "bookable" : "not available"}.</p>
