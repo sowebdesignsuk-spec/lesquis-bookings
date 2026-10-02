@@ -13,12 +13,14 @@ The full specification lives in the claude.ai project ("Les Quis Booking System"
 
 ## How changes are made
 
-Changes are committed straight to `main` (agreed 2 October 2026). Every push to `main`:
+Changes go to **staging** first, then **live** once approved (from 2 October 2026):
 
-1. Runs GitHub Actions: type checks, lint and all tests, including the database tests against a real Postgres.
-2. Deploys to **production** on Vercel, applying any new database migrations first.
+1. Work is committed to the `staging` branch. GitHub Actions runs type checks, lint and all tests.
+2. Vercel deploys it as the **staging copy** (`lesquis-bookings-git-staging-…vercel.app`) with its **own database branch**, a copy of the live data, so migrations and changes are tried there first.
+3. On staging, emails all go to the admin (`STAGING_EMAIL_TO`, else the first `ADMIN_EMAILS` address) with the real recipient in the subject, ad conversions are never sent, and an orange "STAGING COPY" banner shows on every page. Scheduled jobs only run on live.
+4. Once approved, `staging` is merged into `main`, which deploys to **live** and applies any migrations to the live database.
 
-All tests are run locally before each push. If you need a safe place to try something risky, push a branch: Vercel builds it as a separate preview with its own database branch.
+Urgent fixes can still go straight to `main`; `staging` is then brought up to date from `main`.
 
 ## Key code
 
