@@ -128,5 +128,15 @@ export async function sendBookingConfirmation(db: Database, bookingId: string, a
     outstanding: money(Math.max(0, b.quotedTotalPence - paidPence)),
     balanceDue: b.balanceDueOn ? dateLong(b.balanceDueOn) : null,
   });
-  return deliver(db, bookingId, "booking_confirmation", { to: c.email, ...mail }, actor);
+  // Attach the PDF confirmation (best effort: the email still goes without it).
+  let attachments: Array<{ filename: string; content: Uint8Array }> | undefined;
+  try {
+    const { loadDocumentData } = await import("@/lib/documents/service");
+    const { renderBookingPdf } = await import("@/lib/documents/pdf");
+    const data = await loadDocumentData(db, bookingId);
+    if (data) attachments = [{ filename: `les-quis-booking-${b.reference}.pdf`, content: await renderBookingPdf(data, "confirmation") }];
+  } catch (e) {
+    console.error("[email] confirmation PDF failed", e);
+  }
+  return deliver(db, bookingId, "booking_confirmation", { to: c.email, ...mail, attachments }, actor);
 }

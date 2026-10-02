@@ -11,6 +11,7 @@ export interface OutgoingEmail {
   subject: string;
   html: string;
   text: string;
+  attachments?: Array<{ filename: string; content: Uint8Array }>;
 }
 
 export interface SendResult {
@@ -25,7 +26,7 @@ export async function sendEmail(email: OutgoingEmail): Promise<SendResult> {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     if (process.env.NODE_ENV !== "production") {
-      console.info(`\n[email:dev] To: ${email.to}\nSubject: ${email.subject}\n\n${email.text}\n`);
+      console.info(`\n[email:dev] To: ${email.to}\nSubject: ${email.subject}${email.attachments?.length ? `\nAttachments: ${email.attachments.map((a) => a.filename).join(", ")}` : ""}\n\n${email.text}\n`);
       return { ok: true, id: "dev-console" };
     }
     return { ok: false, error: "Email is not configured (RESEND_API_KEY missing)." };
@@ -40,6 +41,9 @@ export async function sendEmail(email: OutgoingEmail): Promise<SendResult> {
       subject: email.subject,
       html: email.html,
       text: email.text,
+      ...(email.attachments?.length
+        ? { attachments: email.attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content).toString("base64") })) }
+        : {}),
     }),
   });
 

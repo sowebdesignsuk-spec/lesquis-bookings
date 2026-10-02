@@ -49,6 +49,16 @@ export default async function PortalBookingPage({ params }: PageProps<"/my/booki
         <BookingStatusBadge status={status} />
       </div>
       <p className="mt-3">{STATUS_EXPLAINED[status]}</p>
+      {status !== "cancelled" && status !== "expired" && (
+        <p className="mt-2 flex flex-wrap gap-3 text-sm">
+          <a href={`/my/bookings/${b.id}/confirmation.pdf`} className="font-semibold text-brand underline">
+            Download booking confirmation (PDF)
+          </a>
+          <a href={`/my/bookings/${b.id}/invoice.pdf`} className="font-semibold text-brand underline">
+            Download invoice (PDF)
+          </a>
+        </p>
+      )}
 
       <div className="mt-6 space-y-5">
         {/* Money */}

@@ -376,7 +376,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                 <div className="mt-4 border-t border-line pt-4">
                   <ActionForm action={sendConfirmationAction} submitLabel="Email booking details" inline>
                     <input type="hidden" name="bookingId" value={b.id} />
-                    <span className="text-sm text-muted">Dates, party names, what&apos;s paid and what&apos;s due.</span>
+                    <span className="text-sm text-muted">Dates, party names, what&apos;s paid and what&apos;s due, with the PDF attached.</span>
                   </ActionForm>
                 </div>
               )}
@@ -464,6 +464,21 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
               </div>
             )}
           </Card>
+
+          {canEdit && (
+            <Card>
+              <h2 className="text-lg">Documents</h2>
+              <p className="mt-1 text-sm text-muted">Always up to date with the latest names and payments.</p>
+              <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                <a href={`/bookings/${b.id}/confirmation.pdf?view`} target="_blank" rel="noopener" className="rounded-lg border border-line px-3 py-1.5 font-semibold text-brand hover:bg-canvas">
+                  Booking confirmation (PDF)
+                </a>
+                <a href={`/bookings/${b.id}/invoice.pdf?view`} target="_blank" rel="noopener" className="rounded-lg border border-line px-3 py-1.5 font-semibold text-brand hover:bg-canvas">
+                  Invoice (PDF)
+                </a>
+              </div>
+            </Card>
+          )}
 
           {canEdit && status !== "cancelled" && (
             <Card>
