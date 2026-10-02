@@ -107,7 +107,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                   <strong className="font-mono">{b.reference}</strong>. Check your bank account, then confirm.
                 </p>
                 <div className="mt-4 flex flex-wrap items-end gap-3">
-                  <ActionForm action={confirmTransferAction} submitLabel="Confirm received" inline variant="primary">
+                  <ActionForm action={confirmTransferAction} submitLabel="Confirm received" inline variant="primary" className="items-end! gap-3!">
                     <input type="hidden" name="requestId" value={t.id} />
                     <label className="text-sm">
                       <span className="mb-1 block font-semibold">Amount arrived (£)</span>

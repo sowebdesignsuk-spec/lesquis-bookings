@@ -53,6 +53,24 @@ run("booking service (real Postgres)", () => {
     expect(await weekAllocations(db, WEEK, now)).toEqual([{ id, type: "draw", anglers: 5 }]);
   });
 
+  it("charges a total typed in by staff, keeping the difference from the price list on record", async () => {
+    const now = new Date("2027-01-10T10:00:00Z");
+    const { id } = await createBooking(
+      db,
+      { arrivalDate: WEEK, bookingType: "draw", contact: contact(), party: party(2), agreedTotalPence: 175_000 },
+      actor,
+      now,
+    );
+    const b = await get(id);
+    expect(b).toMatchObject({ quotedTotalPence: 175_000, adjustmentPence: 175_000 - 189_000, adjustmentReason: "Price agreed with the customer" });
+    expect(b.depositDuePence).toBe(50_000);
+    // Same as the price list: no adjustment recorded. A tiny total caps the deposit.
+    const same = await get((await createBooking(db, { arrivalDate: WEEK, bookingType: "draw", contact: contact(2), party: party(2), agreedTotalPence: 189_000 }, actor, now)).id);
+    expect(same).toMatchObject({ adjustmentPence: 0, adjustmentReason: null });
+    const tiny = await get((await createBooking(db, { arrivalDate: WEEK, bookingType: "draw", contact: contact(3), party: party(2), agreedTotalPence: 30_000 }, actor, now)).id);
+    expect(tiny.depositDuePence).toBe(30_000);
+  });
+
   it("refuses a group that doesn't fit and leaves nothing behind", async () => {
     await createBooking(db, { arrivalDate: WEEK, bookingType: "draw", contact: contact(1), party: party(15) }, actor);
     await expect(

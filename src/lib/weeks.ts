@@ -10,3 +10,9 @@ export async function upcomingWeeks() {
     .where(and(gte(schema.tripWeeks.arrivalDate, today), eq(schema.tripWeeks.open, true)))
     .orderBy(asc(schema.tripWeeks.arrivalDate));
 }
+
+/** Price rows for seasons with upcoming weeks (for the live price on booking forms). */
+export async function listPrices() {
+  const year = Number(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" }).slice(0, 4));
+  return db().select().from(schema.prices).where(gte(schema.prices.seasonYear, year));
+}

@@ -21,6 +21,8 @@ import { upcomingWeeks } from "@/lib/weeks";
 import { ActionForm } from "@/components/action-form";
 import { EnquiryStatusBadge } from "@/components/badges";
 import { PartyEditor } from "@/components/party-editor";
+import { PriceFields } from "@/components/price-fields";
+import { listPrices } from "@/lib/weeks";
 import { Timeline } from "@/components/timeline";
 import { Card, Input, Label, PageHeader, Select } from "@/components/ui";
 
@@ -31,9 +33,10 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
   const data = await getEnquiry(id);
   if (!data) notFound();
   const { enquiry: e, assignedEmail, assignedName, activity, booking } = data;
-  const [check, weeks] = await Promise.all([
+  const [check, weeks, prices] = await Promise.all([
     e.arrivalDate ? staffWeekCheck(e.arrivalDate, e.anglers) : Promise.resolve(null),
     upcomingWeeks(),
+    listPrices(),
   ]);
   const mine = e.assignedToUserId === user.id;
   const defaultType = e.lakePreference === "no_preference" ? "draw" : e.lakePreference;
@@ -293,19 +296,7 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
                     Names are saved to this enquiry as you go, so you can take them down now and create the booking later.
                     Blank names show as TBC.
                   </p>
-                  <details className="rounded-xl bg-canvas p-3 text-sm">
-                    <summary className="cursor-pointer font-semibold">Price adjustment (optional)</summary>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-[140px_1fr]">
-                      <label className="block">
-                        <Label hint="£, e.g. -50">Amount</Label>
-                        <Input name="adjustment" placeholder="0" />
-                      </label>
-                      <label className="block">
-                        <Label>Reason</Label>
-                        <Input name="adjustmentReason" placeholder="e.g. returning group discount" />
-                      </label>
-                    </div>
-                  </details>
+                  <PriceFields prices={prices} weeks={weeks} />
                 </ActionForm>
               </div>
             </Card>

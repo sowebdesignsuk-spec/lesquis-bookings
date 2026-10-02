@@ -209,6 +209,8 @@ export interface CreateBookingInput {
   enquiryId?: string | null;
   adjustmentPence?: number;
   adjustmentReason?: string | null;
+  /** Staff typed the total they're charging: the difference from the price list is stored as the adjustment. */
+  agreedTotalPence?: number | null;
   foodPackages?: number;
 }
 
@@ -239,8 +241,10 @@ export async function createBooking(
   now: Date = new Date(),
 ): Promise<{ id: string; reference: string }> {
   if (input.party.anglers.length < 1) throw new BookingError("A booking needs at least one angler (the lead).");
-  if (input.adjustmentPence && !input.adjustmentReason?.trim())
+  if (input.adjustmentPence && !input.agreedTotalPence && !input.adjustmentReason?.trim())
     throw new BookingError("Please give a reason for the price adjustment.");
+  if (input.agreedTotalPence !== undefined && input.agreedTotalPence !== null && input.agreedTotalPence < 0)
+    throw new BookingError("The total price can't be negative.");
 
   return database.transaction(async (tx) => {
     const weeks = await lockWeeks(tx, [input.arrivalDate]);
@@ -266,17 +270,26 @@ export async function createBooking(
       .where(and(eq(schema.prices.seasonYear, season.year), eq(schema.prices.packageType, week.packageType)));
     if (!price) throw new BookingError("Prices for this season and package haven't been set.");
 
-    const quote = calculateQuote(
-      { ...price, seasonYear: season.year },
-      {
-        bookingType: input.bookingType,
-        anglers: input.party.anglers.length,
-        nonAnglers: input.party.nonAnglers.length,
-        foodPackages: input.foodPackages,
-        adjustmentPence: input.adjustmentPence,
-      },
-      { perAnglerPence: season.depositPerAnglerPence, perNonAnglerPence: season.depositPerNonAnglerPence },
-    );
+    const quoteWith = (adjustmentPence: number | undefined) =>
+      calculateQuote(
+        { ...price, seasonYear: season.year },
+        {
+          bookingType: input.bookingType,
+          anglers: input.party.anglers.length,
+          nonAnglers: input.party.nonAnglers.length,
+          foodPackages: input.foodPackages,
+          adjustmentPence,
+        },
+        { perAnglerPence: season.depositPerAnglerPence, perNonAnglerPence: season.depositPerNonAnglerPence },
+      );
+    const agreed = input.agreedTotalPence ?? null;
+    const quote = agreed !== null ? quoteWith(agreed - quoteWith(0).subtotalPence) : quoteWith(input.adjustmentPence);
+    const adjustmentReason =
+      agreed !== null
+        ? quote.adjustmentPence
+          ? input.adjustmentReason?.trim() || "Price agreed with the customer"
+          : null
+        : input.adjustmentReason?.trim() || null;
 
     const today = todayIso(now);
     const balanceDue = isInsideBalanceWindow(input.arrivalDate, today, season.balanceWeeksBefore)
@@ -301,7 +314,7 @@ export async function createBooking(
           enquiryId: input.enquiryId ?? null,
           quotedTotalPence: quote.totalPence,
           adjustmentPence: quote.adjustmentPence,
-          adjustmentReason: input.adjustmentReason?.trim() || null,
+          adjustmentReason,
           depositDuePence: quote.depositPence,
           balanceDueOn: balanceDue,
           createdByUserId: actor.id,

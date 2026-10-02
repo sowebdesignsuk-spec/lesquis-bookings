@@ -9,6 +9,8 @@ import { staffWeekCheck } from "@/lib/queries";
 import { upcomingWeeks } from "@/lib/weeks";
 import { ActionForm } from "@/components/action-form";
 import { PartyEditor } from "@/components/party-editor";
+import { PriceFields } from "@/components/price-fields";
+import { listPrices } from "@/lib/weeks";
 import { Card, Input, Label, PageHeader, Select } from "@/components/ui";
 
 /**
@@ -22,7 +24,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
     typeof customerId === "string" && /^[0-9a-f-]{36}$/.test(customerId)
       ? await db().select().from(schema.customers).where(eq(schema.customers.id, customerId))
       : [];
-  const weeks = await upcomingWeeks();
+  const [weeks, prices] = await Promise.all([upcomingWeeks(), listPrices()]);
   const selected = typeof week === "string" && weeks.some((w) => w.arrivalDate === week) ? week : "";
   const check = selected ? await staffWeekCheck(selected, 1) : null;
 
@@ -90,19 +92,7 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
               </label>
             </div>
             <PartyEditor initialAnglers={[cust ? `${cust.firstName} ${cust.lastName}` : null]} initialNonAnglers={[]} />
-            <details className="rounded-xl bg-canvas p-3 text-sm">
-              <summary className="cursor-pointer font-semibold">Price adjustment (optional)</summary>
-              <div className="mt-3 grid gap-3 sm:grid-cols-[140px_1fr]">
-                <label className="block">
-                  <Label hint="£, e.g. -50">Amount</Label>
-                  <Input name="adjustment" placeholder="0" />
-                </label>
-                <label className="block">
-                  <Label>Reason</Label>
-                  <Input name="adjustmentReason" placeholder="e.g. returning group discount" />
-                </label>
-              </div>
-            </details>
+            <PriceFields prices={prices} weeks={weeks} />
           </ActionForm>
         </Card>
 

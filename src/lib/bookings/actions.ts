@@ -46,8 +46,10 @@ const createSchema = z.object({
   lastName: z.string().trim().min(1, "Enter the lead contact's last name."),
   email: z.email("Enter a valid email address."),
   phone: z.string().trim().optional(),
+  pricing: z.enum(["list", "adjust", "total"]).optional(),
   adjustment: z.string().optional(),
   adjustmentReason: z.string().trim().optional(),
+  agreedTotal: z.string().optional(),
 });
 
 export async function createBookingAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -56,8 +58,14 @@ export async function createBookingAction(_prev: ActionState, fd: FormData): Pro
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message };
   const v = parsed.data;
 
+  const mode = v.pricing ?? (v.adjustment?.trim() ? "adjust" : "list");
   let adjustmentPence = 0;
-  const adj = v.adjustment?.trim() ?? "";
+  let agreedTotalPence: number | null = null;
+  if (mode === "total") {
+    agreedTotalPence = poundsToPence((v.agreedTotal ?? "").replace(/[£,\s]/g, ""));
+    if (agreedTotalPence === null) return { ok: false, message: "Enter the total price in pounds, e.g. 1750." };
+  }
+  const adj = mode === "adjust" ? (v.adjustment?.trim() ?? "") : "";
   if (adj && adj !== "0") {
     const negative = adj.startsWith("-");
     const pence = poundsToPence(adj.replace(/^[-+]/, ""));
@@ -77,6 +85,7 @@ export async function createBookingAction(_prev: ActionState, fd: FormData): Pro
         enquiryId: v.enquiryId || null,
         adjustmentPence,
         adjustmentReason: v.adjustmentReason,
+        agreedTotalPence,
       },
       actorOf(user),
     ));
