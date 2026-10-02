@@ -23,11 +23,14 @@ export const MANIFEST_HEADERS = [
   "Lead contact",
   "Lead email",
   "Lead phone",
+  "Draw no.",
+  "Swim",
 ];
 
 export function manifestCsv(
   rows: Array<{ booking: Booking; customer: Customer; status: string }>,
   passengers: Passenger[],
+  swims: Map<string, { drawPosition: number | null; swim: string | null }> = new Map(),
 ): string {
   const lines = [MANIFEST_HEADERS.map(csvCell).join(",")];
   for (const r of rows) {
@@ -46,6 +49,8 @@ export function manifestCsv(
           `${r.customer.firstName} ${r.customer.lastName}`,
           r.customer.email,
           r.customer.phone,
+          swims.get(p.id)?.drawPosition ?? "",
+          swims.get(p.id)?.swim ?? "",
         ]
           .map(csvCell)
           .join(","),

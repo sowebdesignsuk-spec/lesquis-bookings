@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth/session";
 import { BOOKING_TYPE_LABELS, dateLong, dateShort, LAKE_PREFERENCE_LABELS, money, plural } from "@/lib/format";
 import { departureDate, PACKAGE_LABELS } from "@/lib/pricing/season";
 import { weekDetail } from "@/lib/queries";
+import { db } from "@/db";
+import { swimsForWeek } from "@/lib/draw/service";
 import { BookingStatusBadge, CapacityBar, EmptyState, EnquiryStatusBadge, Pill } from "@/components/badges";
 import { Card, PageHeader } from "@/components/ui";
 
@@ -22,6 +24,7 @@ export default async function WeekPage({ params }: PageProps<"/weeks/[date]">) {
   const data = await weekDetail(date);
   if (!data) notFound();
   const { week, settings, left, bookings, passengers, enquiries } = data;
+  const swimOf = await swimsForWeek(db(), date);
   const t = left.totals;
   const active = bookings.filter((b) => !["cancelled", "expired"].includes(b.status));
   const inactive = bookings.filter((b) => ["cancelled", "expired"].includes(b.status));
@@ -49,6 +52,12 @@ export default async function WeekPage({ params }: PageProps<"/weeks/[date]">) {
                 + Add booking
               </Link>
             )}
+            <Link
+              href={`/weeks/${date}/draw`}
+              className="rounded-[var(--radius-pill)] bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+            >
+              Swim draw
+            </Link>
             <a
               href={`/weeks/${date}/manifest.csv`}
               className="rounded-[var(--radius-pill)] border border-line bg-surface px-4 py-2 text-sm font-semibold hover:bg-canvas"
@@ -125,6 +134,7 @@ export default async function WeekPage({ params }: PageProps<"/weeks/[date]">) {
                                   <li key={p.id} className="flex items-center gap-2">
                                     <span className={p.fullName ? "" : "italic text-muted"}>{p.fullName ?? "Name TBC"}</span>
                                     {p.isLead && <Pill className="bg-brand/10 text-brand">Lead</Pill>}
+                                    {swimOf.get(p.id)?.swim && <Pill className="bg-accent/10 text-accent">{swimOf.get(p.id)!.swim}</Pill>}
                                     {p.role === "non_angler" && <Pill className="bg-canvas text-muted">Non-angler</Pill>}
                                   </li>
                                 ))}

@@ -439,3 +439,42 @@ export const rebookOffers = pgTable(
   },
   (t) => [uniqueIndex("rebook_offers_token_unique").on(t.tokenHash), uniqueIndex("rebook_offers_booking_unique").on(t.bookingId)],
 );
+
+/* ---------- Swim draw ---------- */
+
+export const swimLake = pgEnum("swim_lake", ["old", "long", "elf", "bay"]);
+
+/** The fishery's swims. Names are editable in Settings → Swims; removed swims are kept (inactive) for history. */
+export const swims = pgTable(
+  "swims",
+  {
+    id: id(),
+    lake: swimLake("lake").notNull(),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index("swims_lake_idx").on(t.lake)],
+);
+
+/** Draw order and swim for each angler on arrival day. */
+export const swimAssignments = pgTable(
+  "swim_assignments",
+  {
+    passengerId: uuid("passenger_id")
+      .primaryKey()
+      .references(() => passengers.id, { onDelete: "cascade" }),
+    arrivalDate: date("arrival_date").notNull(),
+    /** 1, 2, 3… in the order names came out of the hat (draw anglers only). */
+    drawPosition: integer("draw_position"),
+    swimId: uuid("swim_id").references(() => swims.id),
+    updatedBy: text("updated_by"),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("swim_assignments_week_idx").on(t.arrivalDate),
+    uniqueIndex("swim_assignments_swim_unique").on(t.arrivalDate, t.swimId).where(sql`${t.swimId} is not null`),
+    uniqueIndex("swim_assignments_position_unique").on(t.arrivalDate, t.drawPosition).where(sql`${t.drawPosition} is not null`),
+  ],
+);
