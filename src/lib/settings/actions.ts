@@ -9,10 +9,7 @@ import { requireUser } from "@/lib/auth/session";
 import { normaliseEmail } from "@/lib/auth/tokens";
 import { buildSeasonWeeks, poundsToPence, WEBSITE_PRICES_OCT_2026 } from "./season-setup";
 
-export interface ActionState {
-  ok?: boolean;
-  message?: string;
-}
+import type { ActionState } from "@/lib/action-state";
 
 const fail = (message: string): ActionState => ({ ok: false, message });
 const int = (min: number, max: number) => z.coerce.number().int().min(min).max(max);

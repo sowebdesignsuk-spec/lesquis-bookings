@@ -1,15 +1,42 @@
 import Link from "next/link";
-import { desc } from "drizzle-orm";
-import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
+import { dateLong, dateShort, dateTime, money, relative } from "@/lib/format";
+import { seasonsList, todayData } from "@/lib/queries";
+import { BookingStatusBadge, EmptyState } from "@/components/badges";
 import { Card, Notice, PageHeader } from "@/components/ui";
 
-/** "Today" screen. Phase 1 shows setup status; enquiries, holds and payments arrive in Phase 2. */
+function Stat({ href, label, value, tone }: { href: string; label: string; value: number; tone?: "alert" }) {
+  return (
+    <Link href={href} className="group">
+      <Card className="h-full p-4 transition group-hover:border-brand">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
+        <p className={`mt-1 text-3xl font-extrabold tabular-nums ${tone === "alert" && value > 0 ? "text-accent" : "text-ink"}`}>{value}</p>
+      </Card>
+    </Link>
+  );
+}
+
 export default async function TodayPage({ searchParams }: PageProps<"/">) {
   const user = await requireUser();
   const { denied } = await searchParams;
-  const seasons = await db().select().from(schema.seasons).orderBy(desc(schema.seasons.year));
   const greeting = user.name ? `Hello, ${user.name.split(" ")[0]}` : "Hello";
+  const now = new Date();
+
+  if (user.role === "bailiff") {
+    const seasons = await seasonsList();
+    return (
+      <>
+        <PageHeader title={greeting} intro="Open the week board to see who's arriving." />
+        {denied && <Notice tone="error">You don&apos;t have permission to open that page.</Notice>}
+        <Link href="/weeks" className="font-semibold text-brand underline">
+          Week board{seasons[0] ? ` · ${seasons[0].year}` : ""}
+        </Link>
+      </>
+    );
+  }
+
+  const d = await todayData(user.id);
+  const seasons = await seasonsList();
 
   return (
     <>
@@ -19,41 +46,130 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
           <Notice tone="error">You don&apos;t have permission to open that page.</Notice>
         </div>
       )}
+      {user.role === "admin" && seasons.length === 0 && (
+        <div className="mb-6">
+          <Notice>
+            Start by creating a season in{" "}
+            <Link href="/settings/seasons" className="font-semibold text-brand underline">
+              Settings → Seasons & weeks
+            </Link>
+            .
+          </Notice>
+        </div>
+      )}
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {[
-          ["New enquiries", "Website enquiries waiting for a reply"],
-          ["Holds expiring", "Provisional bookings in their last 12 hours"],
-          ["Payments due", "Deposits and balances due or overdue"],
-        ].map(([title, text]) => (
-          <Card key={title}>
-            <h2 className="text-base">{title}</h2>
-            <p className="mt-1 text-sm text-muted">{text}</p>
-            <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">Arrives in Phase 2</p>
-          </Card>
-        ))}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <Stat href="/enquiries?f=unassigned" label="New, unassigned" value={d.counts.newUnassigned} tone="alert" />
+        <Stat href="/enquiries?f=mine" label="My enquiries" value={d.counts.mine} />
+        <Stat href="/enquiries?f=open" label="Overdue follow-ups" value={d.counts.overdueFollowUps} tone="alert" />
+        <Stat href="/bookings?status=provisional" label="Holds ending ≤12h" value={d.holds.length} tone="alert" />
+        <Stat href="/bookings?status=confirmed" label="Balances due ≤14d" value={d.balances.length} tone="alert" />
       </div>
 
-      {user.role === "admin" && (
-        <Card className="mt-6">
-          <h2 className="text-base">Set-up checklist</h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            <li>
-              {seasons.length ? "✅" : "⬜"} Create a season and check its weeks, rules and prices —{" "}
-              <Link className="font-semibold text-brand underline" href="/settings/seasons">
-                Seasons
-              </Link>
-              {seasons.length > 0 && <span className="text-muted"> ({seasons.map((s) => s.year).join(", ")})</span>}
-            </li>
-            <li>
-              ⬜ Add the other staff —{" "}
-              <Link className="font-semibold text-brand underline" href="/settings/staff">
-                Staff
-              </Link>
-            </li>
-          </ul>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Card>
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg">New enquiries</h2>
+            <Link href="/enquiries?f=unassigned" className="text-sm font-semibold text-brand hover:underline">
+              All →
+            </Link>
+          </div>
+          <p className="text-xs text-muted">The website promises a reply within 24 hours.</p>
+          {d.newEnquiries.length === 0 ? (
+            <div className="mt-3">
+              <EmptyState>All caught up.</EmptyState>
+            </div>
+          ) : (
+            <ul className="mt-3 divide-y divide-line">
+              {d.newEnquiries.map((e) => {
+                const late = now.getTime() - e.createdAt.getTime() > 24 * 3600_000;
+                return (
+                  <li key={e.id}>
+                    <Link href={`/enquiries/${e.id}`} className="flex items-center justify-between gap-3 py-2.5 hover:text-brand">
+                      <span>
+                        <span className="font-semibold">
+                          {e.firstName} {e.lastName}
+                        </span>
+                        <span className="block text-xs text-muted">
+                          {e.arrivalDate ? `Sat ${dateShort(e.arrivalDate)}` : "No date"} · {e.anglers} anglers
+                        </span>
+                      </span>
+                      <span className={`text-xs ${late ? "font-bold text-accent" : "text-muted"}`}>{relative(e.createdAt, now)}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Card>
-      )}
+
+        <Card>
+          <h2 className="text-lg">Holds ending soon</h2>
+          <p className="text-xs text-muted">Provisional bookings waiting for a deposit. Expired holds have released their places.</p>
+          {d.holds.length === 0 ? (
+            <div className="mt-3">
+              <EmptyState>No holds ending in the next 12 hours.</EmptyState>
+            </div>
+          ) : (
+            <ul className="mt-3 divide-y divide-line">
+              {d.holds.map(({ booking: b, customer: c, status }) => (
+                <li key={b.id}>
+                  <Link href={`/bookings/${b.id}`} className="flex items-center justify-between gap-3 py-2.5 hover:text-brand">
+                    <span>
+                      <span className="font-semibold">{b.reference}</span> · {c.firstName} {c.lastName}
+                      <span className="block text-xs text-muted">
+                        Sat {dateShort(b.arrivalDate)} · {b.holdExpiresAt ? `${dateTime(b.holdExpiresAt)} (${relative(b.holdExpiresAt, now)})` : ""}
+                      </span>
+                    </span>
+                    <BookingStatusBadge status={status} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card>
+          <h2 className="text-lg">Balances due</h2>
+          <p className="text-xs text-muted">Confirmed bookings with the balance due in the next 14 days or overdue.</p>
+          {d.balances.length === 0 ? (
+            <div className="mt-3">
+              <EmptyState>Nothing due.</EmptyState>
+            </div>
+          ) : (
+            <ul className="mt-3 divide-y divide-line">
+              {d.balances.map(({ booking: b, customer: c, paid, overdue }) => (
+                <li key={b.id}>
+                  <Link href={`/bookings/${b.id}`} className="flex items-center justify-between gap-3 py-2.5 hover:text-brand">
+                    <span>
+                      <span className="font-semibold">{b.reference}</span> · {c.firstName} {c.lastName}
+                      <span className="block text-xs text-muted">Owes {money(Math.max(0, b.quotedTotalPence - paid))}</span>
+                    </span>
+                    <span className={`text-xs ${overdue ? "font-bold text-accent" : "text-muted"}`}>
+                      {overdue ? "Overdue · " : "Due "}
+                      {b.balanceDueOn && dateShort(b.balanceDueOn)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card>
+          <h2 className="text-lg">Next arrival</h2>
+          {d.nextWeek ? (
+            <p className="mt-2 text-sm">
+              <Link href={`/weeks/${d.nextWeek}`} className="font-semibold text-brand underline">
+                {dateLong(d.nextWeek)}
+              </Link>{" "}
+              — open the week for the manifest and CSV.
+            </p>
+          ) : (
+            <p className="mt-2 text-sm text-muted">No upcoming open weeks.</p>
+          )}
+        </Card>
+      </div>
     </>
   );
 }

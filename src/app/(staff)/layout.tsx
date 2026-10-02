@@ -7,9 +7,9 @@ export default async function StaffLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   const items: NavItem[] = [
     { href: "/", label: "Today" },
-    { href: "/weeks", label: "Week board", soon: true },
-    { href: "/enquiries", label: "Enquiries", soon: true },
-    { href: "/bookings", label: "Bookings", soon: true },
+    { href: "/weeks", label: "Week board" },
+    ...(user.role !== "bailiff" ? [{ href: "/enquiries", label: "Enquiries" }] : []),
+    { href: "/bookings", label: "Bookings" },
     ...(user.role === "admin" ? [{ href: "/settings", label: "Settings" }] : []),
   ];
 
