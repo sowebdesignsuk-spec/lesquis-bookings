@@ -20,6 +20,8 @@ export interface NewEnquiryInput {
   shownBookable?: boolean | null;
   waitlistRequested?: boolean;
   idempotencyKey?: string | null;
+  /** Where a website visitor came from (Facebook ad, UTM tags…). */
+  attribution?: Record<string, string> | null;
 }
 
 export async function createEnquiry(db: Database, input: NewEnquiryInput, actor: Actor, assignTo?: string | null) {
@@ -48,6 +50,7 @@ export async function createEnquiry(db: Database, input: NewEnquiryInput, actor:
       status: input.waitlistRequested ? "waitlist" : "new",
       assignedToUserId: assignTo ?? null,
       idempotencyKey: input.idempotencyKey ?? null,
+      attribution: input.attribution ?? null,
     })
     .onConflictDoNothing({ target: schema.enquiries.idempotencyKey })
     .returning({ id: schema.enquiries.id });

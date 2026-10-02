@@ -6,6 +6,7 @@ import { sendEmail } from "@/lib/email/send";
 import { enquiryReceivedEmail } from "@/lib/email/templates";
 import { createEnquiry } from "@/lib/enquiries/service";
 import { dateLong, plural } from "@/lib/format";
+import type { Attribution } from "@/lib/tracking/meta";
 import { buildPublicCalendar, type PublicCalendar, type PublicRequest } from "./calendar";
 
 export async function getPublicCalendar(db: Database, request: PublicRequest, now: Date = new Date()): Promise<PublicCalendar> {
@@ -46,10 +47,11 @@ export interface WebsiteEnquiryInput extends PublicRequest {
   phone: string;
   message?: string;
   idempotencyKey: string;
+  attribution?: Attribution | null;
 }
 
 export type SubmitResult =
-  | { ok: true; waitlist: boolean }
+  | { ok: true; waitlist: boolean; enquiryId: string; created: boolean; estimatePence: number | null }
   | { ok: false; error: string };
 
 /** Maximum website enquiries from one email address per hour. */
@@ -63,7 +65,7 @@ export async function submitWebsiteEnquiry(db: Database, input: WebsiteEnquiryIn
     .select({ id: schema.enquiries.id, waitlist: schema.enquiries.waitlistRequested })
     .from(schema.enquiries)
     .where(eq(schema.enquiries.idempotencyKey, input.idempotencyKey));
-  if (dupe) return { ok: true, waitlist: dupe.waitlist };
+  if (dupe) return { ok: true, waitlist: dupe.waitlist, enquiryId: dupe.id, created: false, estimatePence: null };
 
   const hourAgo = new Date(now.getTime() - 3600_000);
   const [{ n }] = await db
@@ -80,7 +82,8 @@ export async function submitWebsiteEnquiry(db: Database, input: WebsiteEnquiryIn
   if (!week) return { ok: false, error: "That week isn't open for enquiries. Please choose another Saturday." };
   const waitlist = !week.bookable;
 
-  const { duplicate } = await createEnquiry(
+  const estimate = calendar.estimates[`${input.arrivalDate.slice(0, 4)}:${week.packageType}`];
+  const { id: enquiryId, duplicate } = await createEnquiry(
     db,
     {
       source: "website",
@@ -96,10 +99,12 @@ export async function submitWebsiteEnquiry(db: Database, input: WebsiteEnquiryIn
       shownBookable: week.bookable,
       waitlistRequested: waitlist,
       idempotencyKey: input.idempotencyKey,
+      attribution: (input.attribution ?? null) as Record<string, string> | null,
     },
     { id: null, label: "website" },
   );
-  if (duplicate) return { ok: true, waitlist };
+  const result = { ok: true as const, waitlist, enquiryId, created: !duplicate, estimatePence: estimate?.totalPence ?? null };
+  if (duplicate) return result;
 
   // Acknowledgement email (best effort — the enquiry is saved either way).
   const party =
@@ -108,12 +113,8 @@ export async function submitWebsiteEnquiry(db: Database, input: WebsiteEnquiryIn
   try {
     const sent = await sendEmail({ to: email, ...mail });
     if (sent.ok) {
-      const [enq] = await db
-        .select({ id: schema.enquiries.id })
-        .from(schema.enquiries)
-        .where(eq(schema.enquiries.idempotencyKey, input.idempotencyKey));
       await db.insert(schema.emailLog).values({
-        enquiryId: enq?.id,
+        enquiryId,
         toEmail: email,
         template: "enquiry_received",
         subject: mail.subject,
@@ -123,5 +124,5 @@ export async function submitWebsiteEnquiry(db: Database, input: WebsiteEnquiryIn
   } catch (e) {
     console.error("[enquiry] acknowledgement email failed", e);
   }
-  return { ok: true, waitlist };
+  return result;
 }

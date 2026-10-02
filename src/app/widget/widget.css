@@ -9,18 +9,29 @@ body {
   --blue: #0088cf;
   --blue-deep: #006ba3;
   --blue-wash: #e8f4fb;
+  --blue-line: #b9dcef;
   --coral: #e6513d;
-  --ink: #333333;
+  --coral-deep: #cf4230;
+  --ink: #2b3338;
   --muted: #66727c;
   --line: #dbe3e8;
   --full: #eef1f3;
+  --card: #ffffff;
+  --radius: 16px;
   font-family: var(--font-manrope), system-ui, sans-serif;
   color: var(--ink);
-  max-width: 760px;
+  width: 100%;
+  max-width: 780px;
   margin: 0 auto;
-  padding: 4px 4px 12px;
+  padding: 4px 4px 14px;
   font-size: 16px;
   line-height: 1.55;
+  box-sizing: border-box;
+}
+.lqw *,
+.lqw *::before,
+.lqw *::after {
+  box-sizing: inherit;
 }
 
 .lqw h2,
@@ -29,69 +40,370 @@ body {
   font-weight: 800;
   margin: 0;
   color: var(--ink);
+  line-height: 1.25;
 }
-
-.lqw .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+.lqw h2 {
+  font-size: clamp(1.25rem, 3.2vw, 1.5rem);
 }
-
+.lqw h2:focus {
+  outline: none;
+}
+.lqw p {
+  margin: 0;
+}
+.lqw a {
+  color: var(--blue-deep);
+  font-weight: 700;
+}
 .lqw :focus-visible {
   outline: 3px solid var(--coral);
   outline-offset: 2px;
 }
-
-/* 1. The sentence */
-.lqw-party {
-  padding: 4px 0 20px;
+.lqw-muted {
+  color: var(--muted);
 }
-.lqw-sentence {
-  margin: 0;
+.lqw-small {
+  font-size: 0.88rem;
+}
+.lqw-tiny {
+  font-size: 0.78rem;
+  margin-top: 8px !important;
+}
+
+/* ---------- Progress ---------- */
+.lqw-progress ol {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.lqw-progress li {
+  position: relative;
+}
+.lqw-progress button {
+  font: inherit;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 0 0 10px;
+  border-bottom: 4px solid var(--line);
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+.lqw-progress button:disabled {
+  cursor: default;
+}
+.lqw-progress-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--full);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.lqw-progress .is-done button {
+  color: var(--ink);
+  border-bottom-color: var(--blue);
+}
+.lqw-progress .is-done .lqw-progress-num {
+  background: var(--blue);
+  color: #fff;
+}
+.lqw-progress .is-done button:hover .lqw-progress-label {
+  text-decoration: underline;
+}
+.lqw-progress .is-current button {
+  color: var(--ink);
+  border-bottom-color: var(--coral);
+}
+.lqw-progress .is-current .lqw-progress-num {
+  background: var(--coral);
+  color: #fff;
+}
+
+/* ---------- Card ---------- */
+.lqw-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: clamp(16px, 4vw, 28px);
+  box-shadow: 0 6px 24px rgba(20, 50, 70, 0.06);
+  display: grid;
+  gap: 14px;
+  animation: lqw-in 0.22s ease-out;
+}
+@keyframes lqw-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.lqw-h2-gap {
+  margin-top: 14px !important;
+}
+.lqw-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+/* ---------- Step 1: counters ---------- */
+.lqw-counters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.lqw-counter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.lqw-counter-label {
+  font-weight: 800;
+}
+.lqw-counter-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lqw-counter-ctrl button {
+  font: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.5px solid var(--blue-line);
+  background: var(--blue-wash);
+  color: var(--blue-deep);
+  font-weight: 700;
+  cursor: pointer;
+}
+.lqw-counter-ctrl button:hover:not(:disabled) {
+  border-color: var(--blue);
+}
+.lqw-counter-ctrl button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.lqw-counter-ctrl output {
+  min-width: 2ch;
+  text-align: center;
   font-family: var(--font-noto), sans-serif;
   font-weight: 800;
-  font-size: clamp(1.35rem, 3.6vw, 1.85rem);
-  line-height: 1.6;
-  color: var(--ink);
-}
-.lqw-inline select {
-  appearance: none;
-  font: inherit;
-  color: var(--blue);
-  background: transparent
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%230088cf' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")
-    no-repeat right 2px center;
-  border: none;
-  border-bottom: 3px solid var(--blue);
-  padding: 0 20px 0 2px;
-  margin: 0 2px;
-  cursor: pointer;
-  border-radius: 0;
-  max-width: 100%;
-}
-.lqw-inline select:hover {
-  color: var(--blue-deep);
-  border-bottom-color: var(--blue-deep);
+  font-size: 1.35rem;
 }
 
-/* 2. Weeks */
-.lqw-weeks {
-  border-top: 1px solid var(--line);
-  padding-top: 20px;
+/* ---------- Step 1: lakes ---------- */
+.lqw-lakes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
-.lqw-weeks-head h2 {
-  font-size: 1.15rem;
+.lqw-lake {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: border-color 0.12s, background-color 0.12s;
 }
-.lqw-weeks-head p {
-  margin: 4px 0 0;
+.lqw-lake:hover {
+  border-color: var(--blue-line);
+}
+.lqw-lake input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.lqw-lake:has(input:focus-visible) {
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
+}
+.lqw-lake-dot {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 2px solid #b5c2ca;
+  background: #fff;
+}
+.lqw-lake-title {
+  display: block;
+  font-weight: 800;
+}
+.lqw-lake-text {
+  display: block;
+  font-size: 0.86rem;
   color: var(--muted);
-  font-size: 0.92rem;
+  line-height: 1.4;
+  margin-top: 2px;
 }
+.lqw-lake.is-on {
+  border-color: var(--blue);
+  background: var(--blue-wash);
+}
+.lqw-lake.is-on .lqw-lake-dot {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 4px #fff;
+  background: var(--blue);
+}
+
+/* ---------- Footer / buttons ---------- */
+.lqw-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.lqw-footer .lqw-btn:last-child {
+  margin-left: auto;
+}
+.lqw-btn {
+  font: inherit;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+  background: var(--blue);
+  border: 2px solid var(--blue);
+  border-radius: 999px;
+  padding: 11px 24px;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.lqw-btn:hover:not(:disabled) {
+  background: var(--blue-deep);
+  border-color: var(--blue-deep);
+}
+.lqw-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.lqw-btn-cta {
+  background: var(--coral);
+  border-color: var(--coral);
+  padding: 12px 28px;
+}
+.lqw-btn-cta:hover:not(:disabled) {
+  background: var(--coral-deep);
+  border-color: var(--coral-deep);
+}
+.lqw-btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+.lqw-btn-ghost:hover:not(:disabled) {
+  background: var(--full);
+  border-color: var(--line);
+}
+.lqw-link {
+  font: inherit;
+  font-weight: 700;
+  color: var(--blue-deep);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- Step 2: weeks ---------- */
+.lqw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.lqw-chip {
+  background: var(--blue-wash);
+  color: var(--blue-deep);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-weight: 700;
+}
+.lqw-chips .lqw-link {
+  margin-left: 4px;
+}
+.lqw-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  background: #f7f9fa;
+  border-radius: 12px;
+  font-size: 0.86rem;
+}
+.lqw-legend {
+  display: flex;
+  gap: 14px;
+}
+.lqw-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.lqw-legend i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  display: inline-block;
+}
+.lqw-legend i.is-open {
+  background: var(--blue-wash);
+  border: 2px solid var(--blue-line);
+}
+.lqw-legend i.is-full {
+  background: var(--full);
+  border: 2px solid var(--line);
+}
+.lqw-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.lqw-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+}
+
 .lqw-months {
-  margin-top: 16px;
   display: grid;
   gap: 18px;
   transition: opacity 0.15s;
@@ -118,7 +430,7 @@ body {
   border-radius: 12px;
   cursor: pointer;
   border: 2px solid transparent;
-  transition: background-color 0.12s, border-color 0.12s;
+  transition: background-color 0.12s, border-color 0.12s, transform 0.12s;
 }
 .lqw-day-num {
   font-family: var(--font-noto), sans-serif;
@@ -141,13 +453,14 @@ body {
 .lqw-day.is-open {
   background: var(--blue-wash);
   color: var(--ink);
-  border-color: #b9dcef;
+  border-color: var(--blue-line);
 }
 .lqw-day.is-open .lqw-day-state {
   color: var(--blue-deep);
 }
 .lqw-day.is-open:hover {
   border-color: var(--blue);
+  transform: translateY(-1px);
 }
 .lqw-day.is-full {
   background: var(--full);
@@ -173,48 +486,69 @@ body {
   color: var(--ink);
 }
 
-.lqw-note,
-.lqw-error {
-  margin: 14px 0 0;
-  padding: 12px 14px;
-  border-radius: 12px;
-  font-size: 0.95rem;
-}
-.lqw-note {
+/* ---------- Step 3: summary + form ---------- */
+.lqw-summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px 20px;
   background: var(--blue-wash);
+  border: 1px solid var(--blue-line);
+  border-radius: 14px;
+  padding: 16px 18px;
 }
-.lqw-note a {
-  color: var(--blue-deep);
-  font-weight: 700;
+.lqw-summary.is-waitlist {
+  background: #fff5f3;
+  border-color: #f4c3bb;
 }
-.lqw-error {
-  background: #fdecea;
+.lqw-summary-main {
+  display: grid;
+  gap: 2px;
+}
+.lqw-summary-dates {
+  font-family: var(--font-noto), sans-serif;
+  font-weight: 800;
+  font-size: 1.15rem;
+}
+.lqw-summary-links {
+  display: flex;
+  gap: 14px;
+  margin-top: 6px !important;
+  font-size: 0.86rem;
+}
+.lqw-summary-price {
+  display: grid;
+  align-content: start;
+  justify-items: end;
+  text-align: right;
+  gap: 2px;
+  max-width: 240px;
+}
+.lqw-summary-price strong {
+  font-family: var(--font-noto), sans-serif;
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+.lqw-summary-price .lqw-small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.lqw-summary-price strong.lqw-wait-title {
+  font-size: 1rem;
   color: #b3321f;
 }
 
-/* 3. Details */
-.lqw-details {
-  margin-top: 24px;
-  border-top: 1px solid var(--line);
-  padding-top: 20px;
-}
-.lqw-summary h2 {
-  font-size: 1.15rem;
-}
-.lqw-summary p {
-  margin: 6px 0 0;
-  max-width: 62ch;
-}
 .lqw-form {
-  margin-top: 18px;
+  display: grid;
+}
+.lqw-form .lqw-footer {
+  margin-top: 16px;
 }
 .lqw-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px 14px;
 }
-.lqw-fields label,
-.lqw-wide {
+.lqw-fields label {
   display: grid;
   gap: 4px;
   font-size: 0.88rem;
@@ -235,10 +569,12 @@ body {
   color: var(--ink);
   border: 1.5px solid var(--line);
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: 11px 12px;
   background: #fff;
   width: 100%;
-  box-sizing: border-box;
+}
+.lqw-fields textarea::placeholder {
+  color: #9aa5ad;
 }
 .lqw-fields input:focus,
 .lqw-fields textarea:focus {
@@ -252,81 +588,113 @@ body {
   align-items: flex-start;
   margin-top: 14px;
   font-size: 0.92rem;
+  cursor: pointer;
 }
 .lqw-consent input {
-  margin-top: 4px;
+  flex: none;
+  margin-top: 3px;
   width: 18px;
   height: 18px;
   accent-color: var(--blue);
 }
-.lqw-actions {
-  margin-top: 16px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-}
-.lqw-actions p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-.lqw-submit {
-  font: inherit;
-  font-weight: 700;
-  color: #fff;
-  background: var(--coral);
-  border: none;
-  border-radius: 15px;
-  padding: 12px 26px;
-  cursor: pointer;
-}
-.lqw-submit:hover {
-  background: #cf4230;
-}
-.lqw-submit:disabled {
-  opacity: 0.6;
-  cursor: progress;
+.lqw-reassure {
+  margin-top: 10px !important;
+  text-align: right;
 }
 
-/* 4. Done */
-.lqw-done {
-  padding: 8px 0;
-}
-.lqw-done h2 {
-  font-size: 1.6rem;
-}
-.lqw-done p {
-  max-width: 62ch;
-}
-.lqw-callout {
-  background: var(--blue-wash);
-  border-left: 4px solid var(--blue);
+/* ---------- Notes ---------- */
+.lqw-note,
+.lqw-error {
   padding: 12px 14px;
-  border-radius: 0 12px 12px 0;
+  border-radius: 12px;
+  font-size: 0.95rem;
 }
-.lqw-link {
-  font: inherit;
-  font-weight: 700;
-  color: var(--blue-deep);
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  text-decoration: underline;
+.lqw-note {
+  background: var(--blue-wash);
+}
+.lqw-note-warn {
+  background: #fff5e6;
+  border-left: 4px solid #f0a52b;
+}
+.lqw-error {
+  background: #fdecea;
+  color: #b3321f;
+  margin-top: 12px;
 }
 
-@media (max-width: 540px) {
+/* ---------- Done ---------- */
+.lqw-done {
+  justify-items: start;
+}
+.lqw-tick {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--blue);
+  color: #fff;
+}
+.lqw-lead {
+  max-width: 60ch;
+}
+.lqw-done h3 {
+  font-size: 1rem;
+  margin-top: 4px;
+}
+.lqw-next {
+  list-style: decimal;
+  margin: 0;
+  padding-left: 1.3em;
+  display: grid;
+  gap: 6px;
+}
+.lqw-next li::marker {
+  color: var(--blue);
+  font-weight: 800;
+}
+
+/* ---------- Small screens ---------- */
+@media (max-width: 600px) {
+  .lqw-counters,
+  .lqw-lakes,
   .lqw-fields {
     grid-template-columns: 1fr;
   }
   .lqw-grid {
     grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
   }
+  .lqw-summary {
+    grid-template-columns: 1fr;
+  }
+  .lqw-summary-price {
+    justify-items: start;
+    text-align: left;
+    max-width: none;
+    padding-top: 10px;
+    border-top: 1px solid var(--blue-line);
+  }
+  .lqw-progress-label {
+    font-size: 0.8rem;
+  }
+  .lqw-reassure {
+    text-align: left;
+  }
+  .lqw-footer .lqw-btn-cta,
+  .lqw-footer > .lqw-btn:only-child {
+    flex: 1;
+  }
+}
+@media (max-width: 380px) {
+  .lqw-progress-num {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lqw * {
+  .lqw *,
+  .lqw-card {
     transition: none !important;
+    animation: none !important;
   }
 }

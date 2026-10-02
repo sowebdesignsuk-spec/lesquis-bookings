@@ -15,6 +15,11 @@ export default async function SettingsPage() {
       title: "Payments",
       text: "Your bank details for transfers, and whether customers can pay deposits or balances by card.",
     },
+    {
+      href: "/settings/facebook",
+      title: "Facebook tracking",
+      text: "Connect your Meta Pixel so Facebook and Instagram ads get credit for enquiries and bookings.",
+    },
     { href: "/settings/staff", title: "Staff", text: "Add staff, choose their role, or remove access." },
     {
       href: "/settings/trip-info",

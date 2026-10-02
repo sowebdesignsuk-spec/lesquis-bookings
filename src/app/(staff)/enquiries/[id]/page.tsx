@@ -10,6 +10,7 @@ import {
 } from "@/lib/enquiries/actions";
 import { BOOKING_TYPE_LABELS, dateLong, dateTime, ENQUIRY_STATUS_LABELS, LAKE_PREFERENCE_LABELS } from "@/lib/format";
 import { PACKAGE_LABELS } from "@/lib/pricing/season";
+import { type Attribution, sourceLabel } from "@/lib/tracking/meta";
 import { getEnquiry, staffWeekCheck } from "@/lib/queries";
 import { upcomingWeeks } from "@/lib/weeks";
 import { ActionForm } from "@/components/action-form";
@@ -81,6 +82,7 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
               </div>
             </dl>
             {e.message && <p className="mt-4 whitespace-pre-wrap rounded-xl bg-canvas p-3 text-sm">{e.message}</p>}
+            <SourceDetails attribution={e.attribution as Attribution | null} />
             {e.shownBookable !== null && (
               <p className="mt-3 text-xs text-muted">The website showed this week as {e.shownBookable ? "bookable" : "not available"}.</p>
             )}
@@ -259,5 +261,36 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
         </div>
       </div>
     </>
+  );
+}
+
+function SourceDetails({ attribution: a }: { attribution: Attribution | null }) {
+  const label = sourceLabel(a);
+  if (!a || (!label && !a.page)) return null;
+  const rows: Array<[string, string | undefined]> = [
+    ["Campaign", a.utm_campaign],
+    ["Ad", a.utm_content],
+    ["Medium", a.utm_medium],
+    ["Keyword", a.utm_term],
+    ["Enquired on", a.page?.replace(/^https?:\/\//, "").split("?")[0]],
+  ];
+  return (
+    <div className="mt-4 rounded-xl border border-line p-3 text-sm">
+      <p>
+        <span className="text-muted">Came from </span>
+        <span className="font-semibold">{label ?? "lesquis.com (direct)"}</span>
+        {a.fbclid && <span className="ml-2 text-xs text-muted">(ad click tracked)</span>}
+      </p>
+      <dl className="mt-1 grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
+        {rows
+          .filter(([, v]) => v)
+          .map(([k, v]) => (
+            <div key={k} className="flex gap-2">
+              <dt className="text-muted">{k}</dt>
+              <dd className="min-w-0 truncate">{v}</dd>
+            </div>
+          ))}
+      </dl>
+    </div>
   );
 }

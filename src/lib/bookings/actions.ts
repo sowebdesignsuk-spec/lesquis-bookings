@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { later } from "@/lib/later";
 import { z } from "zod";
 import { db } from "@/db";
 import type { ActionState } from "@/lib/action-state";
 import { requireUser } from "@/lib/auth/session";
 import { poundsToPence } from "@/lib/settings/season-setup";
+import { trackBookingConfirmed } from "@/lib/tracking/meta";
 import {
   addBookingNote,
   BookingError,
@@ -179,6 +181,8 @@ export async function recordPaymentAction(_prev: ActionState, fd: FormData): Pro
     return fail(e);
   }
   revalidatePath(`/bookings/${parsed.data.bookingId}`);
+  // Facebook "Purchase" if this confirmed a booking that came from an ad (no-op otherwise).
+  later(() => trackBookingConfirmed(db(), parsed.data.bookingId));
   if (result.needsReview)
     return {
       ok: false,
@@ -308,6 +312,7 @@ export async function confirmTransferAction(_prev: ActionState, fd: FormData): P
     const mail = await sendPaymentReceipt(db(), r.bookingId, amountPence, actorOf(user)).catch(() => ({ sent: false }));
     revalidatePath(`/bookings/${r.bookingId}`);
     revalidatePath("/");
+    later(() => trackBookingConfirmed(db(), r.bookingId));
     if (r.needsReview) return { ok: false, message: "Recorded, but the hold had expired and the places have gone. This booking needs review." };
     return { ok: true, message: `Payment recorded${mail.sent ? " and receipt emailed" : ""}.` };
   } catch (e) {

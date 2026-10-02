@@ -49,9 +49,10 @@ run("website widget (real Postgres)", () => {
   });
 
   it("saves a website enquiry, records what was shown, and never reserves places", async () => {
-    const r = await submitWebsiteEnquiry(db, enquiry(), NOW);
-    expect(r).toEqual({ ok: true, waitlist: false });
+    const r = await submitWebsiteEnquiry(db, enquiry({ attribution: { fbclid: "abc", utm_campaign: "spring" } }), NOW);
+    expect(r).toMatchObject({ ok: true, waitlist: false, created: true });
     const [e] = await db.select().from(schema.enquiries);
+    expect(e.attribution).toEqual({ fbclid: "abc", utm_campaign: "spring" });
     expect(e).toMatchObject({ source: "website", status: "new", shownBookable: true, anglers: 4, packageType: "full_package" });
     expect(await db.select().from(schema.bookings)).toEqual([]);
   });
@@ -59,7 +60,7 @@ run("website widget (real Postgres)", () => {
   it("an enquiry for a full week goes on the waitlist (decided by the server, not the browser)", async () => {
     await createBooking(db, { arrivalDate: "2027-05-15", bookingType: "draw", contact: contact(), party: party(18) }, actor, NOW);
     const r = await submitWebsiteEnquiry(db, enquiry(), NOW);
-    expect(r).toEqual({ ok: true, waitlist: true });
+    expect(r).toMatchObject({ ok: true, waitlist: true });
     const [e] = await db.select().from(schema.enquiries);
     expect(e).toMatchObject({ status: "waitlist", waitlistRequested: true, shownBookable: false });
   });

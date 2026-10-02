@@ -1,8 +1,10 @@
+import { later } from "@/lib/later";
 import { z } from "zod";
 import { db } from "@/db";
 import { PUBLIC_LIMITS } from "@/lib/public/calendar";
 import { isSameOrigin, json } from "@/lib/public/http";
 import { submitWebsiteEnquiry } from "@/lib/public/service";
+import { cleanAttribution, trackLead } from "@/lib/tracking/meta";
 
 const body = z.object({
   arrivalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -19,6 +21,8 @@ const body = z.object({
   // Spam protection
   trap: z.string().max(200).optional(), // hidden field: real visitors never fill it in
   startedAt: z.number().int(),
+  // Where the visitor came from (captured by /embed.js); cleaned on the server.
+  attribution: z.record(z.string(), z.unknown()).optional(),
 });
 
 const MIN_FILL_MS = 3000;
@@ -39,8 +43,16 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = await submitWebsiteEnquiry(db(), v);
-    return result.ok ? json(result) : json({ error: result.error }, 422);
+    const database = db();
+    const result = await submitWebsiteEnquiry(database, { ...v, attribution: cleanAttribution(v.attribution) });
+    if (!result.ok) return json({ error: result.error }, 422);
+    if (result.created) {
+      const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+      const userAgent = req.headers.get("user-agent");
+      // Facebook Conversions API "Lead" — after the response, so it never slows the visitor down.
+      later(() => trackLead(database, result.enquiryId, { ip, userAgent, estimatePence: result.estimatePence }));
+    }
+    return json({ ok: true, waitlist: result.waitlist });
   } catch (e) {
     console.error("[public] enquiry failed", e);
     return json({ error: "Sorry, something went wrong. Please call us on +44 (0)7711 594854." }, 500);

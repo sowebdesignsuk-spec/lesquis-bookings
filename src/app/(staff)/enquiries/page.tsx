@@ -4,6 +4,7 @@ import { dateShort, dateTime, LAKE_PREFERENCE_LABELS, relative } from "@/lib/for
 import { enquiryCounts, type EnquiryFilter, listEnquiries } from "@/lib/queries";
 import { EmptyState, EnquiryStatusBadge } from "@/components/badges";
 import { Card, cx, Input, PageHeader } from "@/components/ui";
+import { type Attribution, isFromMeta, sourceLabel } from "@/lib/tracking/meta";
 
 const FILTERS: Array<{ key: EnquiryFilter; label: string }> = [
   { key: "open", label: "Open" },
@@ -77,6 +78,11 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/enquir
                       <p className="font-semibold">
                         {e.firstName} {e.lastName}
                         {e.waitlistRequested && <span className="ml-2 text-xs font-semibold text-warn">asked for waitlist</span>}
+                        {isFromMeta(e.attribution as Attribution | null) && (
+                          <span className="ml-2 rounded-full bg-[#e7f0ff] px-2 py-0.5 text-xs font-semibold text-[#1d4fbf]">
+                            {sourceLabel(e.attribution as Attribution)?.startsWith("Instagram") ? "Instagram" : "Facebook"}
+                          </span>
+                        )}
                       </p>
                       <p className="text-xs text-muted">
                         {e.source} · {relative(e.createdAt)} · {dateTime(e.createdAt)}

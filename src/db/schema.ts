@@ -190,6 +190,8 @@ export const enquiries = pgTable(
     /** What the widget told the visitor at the time (true = bookable). */
     shownBookable: boolean("shown_bookable"),
     waitlistRequested: boolean("waitlist_requested").notNull().default(false),
+    /** Where the visitor came from: fbclid, UTM tags, Meta browser ids, landing page. */
+    attribution: jsonb("attribution"),
     assignedToUserId: uuid("assigned_to_user_id").references(() => users.id),
     followUpOn: date("follow_up_on"),
     customerId: uuid("customer_id").references(() => customers.id),
