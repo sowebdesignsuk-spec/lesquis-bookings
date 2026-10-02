@@ -10,7 +10,14 @@ let client: Stripe | null | undefined;
 export function getStripe(): Stripe | null {
   if (client === undefined) {
     const key = process.env.STRIPE_SECRET_KEY;
-    client = key ? new Stripe(key, { appInfo: { name: "Les Quis Bookings" } }) : null;
+    client = key
+      ? new Stripe(key, {
+          appInfo: { name: "Les Quis Bookings" },
+          // Fail fast rather than leave a customer waiting if Stripe is unreachable.
+          timeout: 20_000,
+          maxNetworkRetries: 1,
+        })
+      : null;
   }
   return client;
 }

@@ -124,7 +124,8 @@ export async function startCheckout(
   if (data.state === "closed") throw new BookingError("This payment link is no longer active. Please contact Les Quis.");
 
   const label = data.kind === "deposit" ? "Deposit" : "Balance";
-  const session = await stripe.checkout.sessions.create({
+  const session = await stripe.checkout.sessions
+    .create({
     mode: "payment",
     customer_email: data.email,
     client_reference_id: data.bookingId,
@@ -149,7 +150,11 @@ export async function startCheckout(
     expires_at: Math.floor(now.getTime() / 1000) + 60 * 60, // 1 hour to complete checkout
     success_url: `${baseUrl}/pay/${encodeURIComponent(token)}?done=1`,
     cancel_url: `${baseUrl}/pay/${encodeURIComponent(token)}`,
-  });
+  })
+    .catch((e: Error) => {
+      console.error("[stripe] checkout create failed", e.message);
+      throw new BookingError("We couldn't open the secure payment page just now. Please try again in a few minutes, or call us.");
+    });
   await db
     .update(schema.paymentRequests)
     .set({ lastCheckoutSessionId: session.id })
@@ -257,11 +262,16 @@ export async function refundPayment(
   if (p.method === "stripe") {
     if (!stripe) throw new BookingError("Stripe isn't connected, so card refunds can't be made from here.");
     if (!p.stripePaymentIntentId) throw new BookingError("This card payment has no Stripe reference.");
-    const refund = await stripe.refunds.create({
-      payment_intent: p.stripePaymentIntentId,
-      amount: amountPence,
-      metadata: { bookingId: p.bookingId, paymentId: p.id },
-    });
+    let refund;
+    try {
+      refund = await stripe.refunds.create({
+        payment_intent: p.stripePaymentIntentId,
+        amount: amountPence,
+        metadata: { bookingId: p.bookingId, paymentId: p.id },
+      });
+    } catch (e) {
+      throw new BookingError(`Stripe couldn't make the refund, so nothing was changed. ${(e as Error).message ?? ""}`.trim());
+    }
     reference = `${refund.id} — ${reason.trim()}`;
   }
 

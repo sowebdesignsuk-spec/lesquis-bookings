@@ -75,7 +75,10 @@ run("card payments (real Postgres)", () => {
     const { id, reference } = await book(3);
     await recordOfflinePayment(db, id, { kind: "deposit", method: "bank_transfer", amountPence: 20_000, paidOn: "2027-01-11" }, actor);
     const { token } = await createPaymentRequest(db, id, "deposit", actor);
-    const create = vi.fn(async (_p: Stripe.Checkout.SessionCreateParams) => ({ id: "cs_test_1", url: "https://checkout.stripe.com/c/cs_test_1" }));
+    const create = vi.fn<(p: Stripe.Checkout.SessionCreateParams) => Promise<{ id: string; url: string }>>(async () => ({
+      id: "cs_test_1",
+      url: "https://checkout.stripe.com/c/cs_test_1",
+    }));
     const url = await startCheckout(db, { checkout: { sessions: { create } } }, token, "https://app.example");
     expect(url).toBe("https://checkout.stripe.com/c/cs_test_1");
     const params = create.mock.calls[0][0];
