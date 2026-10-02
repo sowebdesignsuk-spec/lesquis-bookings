@@ -49,3 +49,29 @@ export async function sendMetaTestEventAction(): Promise<ActionState> {
     ? { ok: true, message: `Meta received ${r.received ?? 1} test event. Check Events Manager → Test events.` }
     : { ok: false, message: `Meta said: ${r.error}` };
 }
+
+export async function saveGa4SettingsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser(["admin"]);
+  const { getGa4Settings, saveGa4Settings, validateGa4Settings } = await import("./ga4");
+  try {
+    const value = validateGa4Settings(Object.fromEntries(fd) as Record<string, string>, await getGa4Settings(db()));
+    await saveGa4Settings(db(), value, { id: user.id, label: user.email });
+    revalidatePath("/settings/google");
+    revalidatePath("/widget");
+    return { ok: true, message: value.enabled ? "Saved. Google Analytics tracking is on." : "Saved. Google Analytics tracking is off." };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+}
+
+/** Checks the ID and secret with Google's validation server (nothing is recorded in GA). */
+export async function checkGa4Action(): Promise<ActionState> {
+  await requireUser(["admin"]);
+  const { getGa4Settings, sendGa4 } = await import("./ga4");
+  const s = await getGa4Settings(db());
+  if (!s) return { ok: false, message: "Save the Measurement ID and API secret first." };
+  const r = await sendGa4(s, "123456789.1700000000", [{ name: "generate_lead", params: { currency: "GBP", value: 1 } }], { debug: true });
+  return r.ok
+    ? { ok: true, message: "Google accepted the test event. Real enquiries will appear in GA4 within a day (Realtime shows them sooner)." }
+    : { ok: false, message: `Google said: ${r.error}` };
+}

@@ -61,6 +61,8 @@ export async function saveMetaSettings(db: Database, value: MetaSettings, actor:
 
 export interface Attribution {
   fbclid?: string;
+  /** Google Ads click id. */
+  gclid?: string;
   fbc?: string;
   fbp?: string;
   utm_source?: string;
@@ -68,6 +70,9 @@ export interface Attribution {
   utm_campaign?: string;
   utm_content?: string;
   utm_term?: string;
+  /** Google Analytics ids from lesquis.com's _ga cookies. */
+  ga_client_id?: string;
+  ga_session_id?: string;
   /** Page on lesquis.com where the enquiry was made. */
   page?: string;
   referrer?: string;
@@ -75,6 +80,7 @@ export interface Attribution {
 
 const ATTR_KEYS: Array<keyof Attribution> = [
   "fbclid",
+  "gclid",
   "fbc",
   "fbp",
   "utm_source",
@@ -82,6 +88,8 @@ const ATTR_KEYS: Array<keyof Attribution> = [
   "utm_campaign",
   "utm_content",
   "utm_term",
+  "ga_client_id",
+  "ga_session_id",
   "page",
   "referrer",
 ];
@@ -96,6 +104,8 @@ export function cleanAttribution(raw: unknown, now: Date = new Date()): Attribut
   }
   if (out.fbp && !/^fb\.\d\.\d+\.\d+$/.test(out.fbp)) delete out.fbp;
   if (out.fbc && !/^fb\.\d\.\d+\./.test(out.fbc)) delete out.fbc;
+  if (out.ga_client_id && !/^\d+\.\d+$/.test(out.ga_client_id)) delete out.ga_client_id;
+  if (out.ga_session_id && !/^\d+$/.test(out.ga_session_id)) delete out.ga_session_id;
   // No _fbc cookie but we have the click id: build fbc as Meta specifies.
   if (!out.fbc && out.fbclid) out.fbc = `fb.1.${now.getTime()}.${out.fbclid}`;
   return Object.keys(out).length ? out : null;
@@ -106,6 +116,8 @@ export function sourceLabel(a: Attribution | null | undefined): string | null {
   if (!a) return null;
   const src = (a.utm_source ?? "").toLowerCase();
   if (a.fbclid || /facebook|^fb$|meta/.test(src)) return a.utm_campaign ? `Facebook ad · ${a.utm_campaign}` : "Facebook ad";
+  if (a.gclid || (/google/.test(src) && /cpc|ppc|paid/.test((a.utm_medium ?? "").toLowerCase())))
+    return a.utm_campaign ? `Google Ads · ${a.utm_campaign}` : "Google Ads";
   if (/instagram|^ig$/.test(src)) return a.utm_campaign ? `Instagram · ${a.utm_campaign}` : "Instagram";
   if (src) return a.utm_campaign ? `${a.utm_source} · ${a.utm_campaign}` : a.utm_source!;
   if (a.referrer) {

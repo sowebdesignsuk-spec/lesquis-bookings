@@ -58,7 +58,7 @@ function readAttribution(): Record<string, string> | undefined {
     const hash = new URLSearchParams(window.location.hash.slice(1)).get("a");
     if (hash) Object.assign(out, JSON.parse(hash));
     const q = new URLSearchParams(window.location.search);
-    for (const k of ["fbclid", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
+    for (const k of ["fbclid", "gclid", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
       const v = q.get(k);
       if (v && !out[k]) out[k] = v;
     }
@@ -93,7 +93,7 @@ function scrollToTop() {
 
 /* ---------------------------------------------------------------------------------- */
 
-export function BookingWidget({ trackingEnabled = false }: { trackingEnabled?: boolean }) {
+export function BookingWidget({ trackingEnabled = false, ga4Server = false }: { trackingEnabled?: boolean; ga4Server?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   useReportHeight(root);
 
@@ -196,6 +196,7 @@ export function BookingWidget({ trackingEnabled = false }: { trackingEnabled?: b
         type: "lq-lead",
         eventId: idempotencyKey.current,
         waitlist: !!data.waitlist,
+        ga4Server,
         value: estimate ? estimate.totalPence / 100 : undefined,
       });
       setDone({ waitlist: data.waitlist, week: selected, email: String(fd.get("email") ?? "") });
@@ -509,10 +510,10 @@ export function BookingWidget({ trackingEnabled = false }: { trackingEnabled?: b
               <input type="checkbox" name="consent" required />
               <span>I&apos;m happy for Les Quis to contact me by email or phone about this enquiry.</span>
             </label>
-            {trackingEnabled && (
+            {(trackingEnabled || ga4Server) && (
               <p className="lqw-muted lqw-tiny">
-                To measure our adverts, we share a scrambled (hashed) copy of your email and phone number with Meta (Facebook).
-                It can&apos;t be read back as your details.
+                To measure our adverts we record that an enquiry was made with {trackingEnabled && ga4Server ? "Meta (Facebook) and Google Analytics" : trackingEnabled ? "Meta (Facebook)" : "Google Analytics"}
+                {trackingEnabled ? ", sharing a scrambled (hashed) copy of your email and phone number with Meta that can't be read back as your details" : ""}.
               </p>
             )}
             {formError && (

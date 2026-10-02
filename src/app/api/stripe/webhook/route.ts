@@ -2,7 +2,7 @@ import { db } from "@/db";
 import { sendPaymentReceipt } from "@/lib/email/booking-emails";
 import { later } from "@/lib/later";
 import { handleStripeEvent } from "@/lib/payments/service";
-import { trackBookingConfirmed } from "@/lib/tracking/meta";
+import { trackBookingConfirmedEverywhere } from "@/lib/tracking";
 import { getStripe } from "@/lib/payments/stripe";
 
 /**
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
         console.error("[stripe] receipt email failed", e),
       );
       const bookingId = outcome.bookingId;
-      later(() => trackBookingConfirmed(db(), bookingId));
+      later(() => trackBookingConfirmedEverywhere(db(), bookingId));
     }
     return Response.json({ received: true, outcome: outcome.handled });
   } catch (e) {

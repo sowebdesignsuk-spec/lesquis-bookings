@@ -7,6 +7,8 @@
  * Also passes ad attribution (Facebook click id, UTM tags, Meta browser cookies) to the
  * widget, and when an enquiry is sent fires the Meta Pixel "Lead" event (if the page has
  * the Pixel) with the same event ID the server sends, so Meta counts it once.
+ * Google Analytics ids (_ga cookies) are passed on too, so server-sent GA4 events join the
+ * visitor's session.
  */
 (function () {
   var script = document.currentScript;
@@ -23,7 +25,7 @@
 
   // ---- Attribution -------------------------------------------------------
   var STORE = "lq_attribution";
-  var KEYS = ["fbclid", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+  var KEYS = ["fbclid", "gclid", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
   function cookie(name) {
     var m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
     return m ? decodeURIComponent(m[1]) : undefined;
@@ -54,6 +56,12 @@
     KEYS.forEach(function (k) {
       if (src[k]) a[k] = src[k];
     });
+    // Google Analytics: client id from _ga ("GA1.1.<id>"), session id from _ga_<container>.
+    var ga = cookie("_ga");
+    var gaMatch = ga && ga.match(/^GA\d\.\d+\.(\d+\.\d+)$/);
+    if (gaMatch) a.ga_client_id = gaMatch[1];
+    var gsMatch = document.cookie.match(/(?:^|; )_ga_[A-Z0-9]+=(GS[12]\.\d+\.s?(\d+))/);
+    if (gsMatch) a.ga_session_id = gsMatch[2];
     var fbp = cookie("_fbp");
     var fbc = cookie("_fbc");
     if (fbp) a.fbp = fbp;
@@ -89,6 +97,12 @@
       if (typeof window.fbq === "function") {
         try {
           window.fbq("track", "Lead", data, { eventID: e.data.eventId });
+        } catch (err) {}
+      }
+      // GA4: if our server already sends generate_lead, don't count it twice from the browser.
+      if (!e.data.ga4Server && typeof window.gtag === "function") {
+        try {
+          window.gtag("event", "generate_lead", data);
         } catch (err) {}
       }
       if (Array.isArray(window.dataLayer)) {
