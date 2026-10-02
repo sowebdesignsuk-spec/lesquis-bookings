@@ -180,3 +180,53 @@ export async function addBookingNoteAction(_prev: ActionState, fd: FormData): Pr
   revalidatePath(`/bookings/${bookingId}`);
   return { ok: true, message: "Note added." };
 }
+
+/* ---------- Payment links, emails and refunds (Phase 4) ---------- */
+
+export async function sendPaymentLinkAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser([...BOOKING_ROLES]);
+  const bookingId = String(fd.get("bookingId"));
+  const kind = fd.get("kind") === "balance" ? "balance" : "deposit";
+  const email = fd.get("send") !== "copy";
+  try {
+    const { sendPaymentRequest } = await import("@/lib/email/booking-emails");
+    const r = await sendPaymentRequest(db(), bookingId, kind, actorOf(user), { email });
+    revalidatePath(`/bookings/${bookingId}`);
+    if (!email) return { ok: true, message: "New payment link created. Copy it into a text, WhatsApp or email:", copy: r.link };
+    return r.sent
+      ? { ok: true, message: `Payment link emailed to the customer.`, copy: r.link }
+      : { ok: false, message: `Email isn't set up yet, so it wasn't sent. Copy the link and send it yourself:`, copy: r.link };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function sendConfirmationAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser([...BOOKING_ROLES]);
+  const bookingId = String(fd.get("bookingId"));
+  try {
+    const { sendBookingConfirmation } = await import("@/lib/email/booking-emails");
+    const r = await sendBookingConfirmation(db(), bookingId, actorOf(user));
+    revalidatePath(`/bookings/${bookingId}`);
+    return r.sent ? { ok: true, message: "Booking details emailed to the customer." } : { ok: false, message: r.error ?? "Email isn't set up yet." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function refundAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser(["admin"]);
+  const paymentId = String(fd.get("paymentId"));
+  const amountPence = poundsToPence(String(fd.get("amount") ?? ""));
+  if (!amountPence) return { ok: false, message: "Enter the refund amount in pounds." };
+  if (fd.get("confirm") !== "on") return { ok: false, message: "Tick the box to confirm the refund." };
+  try {
+    const { refundPayment } = await import("@/lib/payments/service");
+    const { getStripe } = await import("@/lib/payments/stripe");
+    const r = await refundPayment(db(), getStripe(), paymentId, amountPence, String(fd.get("reason") ?? ""), actorOf(user));
+    revalidatePath(`/bookings/${r.bookingId}`);
+    return { ok: true, message: "Refund recorded." };
+  } catch (e) {
+    return fail(e);
+  }
+}

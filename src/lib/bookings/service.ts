@@ -553,6 +553,76 @@ async function recalcPaymentStatus(tx: Tx, bookingId: string, actor: Actor, now:
   return next;
 }
 
+export interface PaymentRecordInput {
+  kind: "deposit" | "balance" | "refund" | "adjustment";
+  method: "stripe" | "bank_transfer" | "cash" | "other";
+  amountPence: number;
+  reference?: string | null;
+  paidAt: Date;
+  stripeCheckoutSessionId?: string | null;
+  stripePaymentIntentId?: string | null;
+  refundOfPaymentId?: string | null;
+}
+
+export interface PaymentRecordResult {
+  paymentId: string;
+  status: BookingStatus;
+  needsReview: boolean;
+}
+
+/**
+ * Record money received (or refunded) against a booking inside an existing transaction,
+ * then move the booking along its journey. Used for bank/cash entries by staff and for
+ * Stripe payments from the webhook, so both follow exactly the same rules.
+ */
+export async function recordPaymentInTx(
+  tx: Tx,
+  bookingId: string,
+  input: PaymentRecordInput,
+  actor: Actor,
+  now: Date,
+): Promise<PaymentRecordResult> {
+  if (!Number.isInteger(input.amountPence) || input.amountPence <= 0) throw new BookingError("Enter an amount above £0.");
+  const before = await getBookingForUpdate(tx, bookingId);
+  await lockWeeks(tx, [before.arrivalDate]);
+  const b = await getBookingForUpdate(tx, bookingId);
+  // Card money has already been taken by the time Stripe tells us, so it is always
+  // recorded — on a cancelled booking it is flagged for staff to refund or rebook.
+  const onCancelled = b.status === "cancelled" && input.kind !== "refund";
+  if (onCancelled && input.method !== "stripe")
+    throw new BookingError("This booking is cancelled. Payments can't be recorded against it.");
+  const lateForHold = effectiveStatus(b, now) === "expired";
+
+  const [payment] = await tx
+    .insert(schema.payments)
+    .values({
+      bookingId,
+      kind: input.kind,
+      method: input.method,
+      status: "succeeded",
+      amountPence: input.amountPence,
+      reference: input.reference?.trim() || null,
+      paidAt: input.paidAt,
+      stripeCheckoutSessionId: input.stripeCheckoutSessionId ?? null,
+      stripePaymentIntentId: input.stripePaymentIntentId ?? null,
+      refundOfPaymentId: input.refundOfPaymentId ?? null,
+      recordedByUserId: actor.id,
+    })
+    .returning({ id: schema.payments.id });
+  await logActivity(tx, actor, input.kind === "refund" ? "payment.refunded" : "payment.recorded", { bookingId }, {
+    kind: input.kind,
+    method: input.method,
+    amountPence: input.amountPence,
+    reference: input.reference ?? null,
+    paidOn: input.paidAt.toISOString().slice(0, 10),
+  });
+  const status = await recalcPaymentStatus(tx, bookingId, actor, now);
+  const needsReview = onCancelled || (input.kind !== "refund" && lateForHold && status === "expired");
+  if (onCancelled) await logActivity(tx, actor, "booking.payment_on_cancelled", { bookingId }, { amountPence: input.amountPence });
+  if (needsReview) await tx.update(schema.payments).set({ needsReview: true }).where(eq(schema.payments.id, payment.id));
+  return { paymentId: payment.id, status, needsReview };
+}
+
 export async function recordOfflinePayment(
   database: Database,
   bookingId: string,
@@ -560,37 +630,21 @@ export async function recordOfflinePayment(
   actor: Actor,
   now: Date = new Date(),
 ): Promise<{ status: BookingStatus; needsReview: boolean }> {
-  if (!Number.isInteger(input.amountPence) || input.amountPence <= 0) throw new BookingError("Enter an amount above £0.");
   return database.transaction(async (tx) => {
-    const before = await getBookingForUpdate(tx, bookingId);
-    await lockWeeks(tx, [before.arrivalDate]);
-    const b = await getBookingForUpdate(tx, bookingId);
-    if (b.status === "cancelled") throw new BookingError("This booking is cancelled. Payments can't be recorded against it.");
-    const lateForHold = effectiveStatus(b, now) === "expired";
-
-    const [payment] = await tx.insert(schema.payments).values({
+    const r = await recordPaymentInTx(
+      tx,
       bookingId,
-      kind: input.kind,
-      method: input.method,
-      status: "succeeded",
-      amountPence: input.amountPence,
-      reference: input.reference?.trim() || null,
-      paidAt: new Date(`${input.paidOn}T12:00:00Z`),
-      recordedByUserId: actor.id,
-    }).returning({ id: schema.payments.id });
-    await logActivity(tx, actor, "payment.recorded", { bookingId }, {
-      kind: input.kind,
-      method: input.method,
-      amountPence: input.amountPence,
-      reference: input.reference ?? null,
-      paidOn: input.paidOn,
-    });
-    const status = await recalcPaymentStatus(tx, bookingId, actor, now);
-    const needsReview = lateForHold && status === "expired";
-    if (needsReview) {
-      await tx.update(schema.payments).set({ needsReview: true }).where(eq(schema.payments.id, payment.id));
-    }
-    return { status, needsReview };
+      {
+        kind: input.kind,
+        method: input.method,
+        amountPence: input.amountPence,
+        reference: input.reference,
+        paidAt: new Date(`${input.paidOn}T12:00:00Z`),
+      },
+      actor,
+      now,
+    );
+    return { status: r.status, needsReview: r.needsReview };
   });
 }
 

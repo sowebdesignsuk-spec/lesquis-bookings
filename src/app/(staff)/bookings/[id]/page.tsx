@@ -6,8 +6,12 @@ import {
   cancelBookingAction,
   extendHoldAction,
   recordPaymentAction,
+  refundAction,
+  sendConfirmationAction,
+  sendPaymentLinkAction,
   updateBookingAction,
 } from "@/lib/bookings/actions";
+import { stripeMode } from "@/lib/payments/stripe";
 import { BOOKING_TYPE_LABELS, dateLong, dateShort, dateTime, money, relative } from "@/lib/format";
 import { departureDate, PACKAGE_LABELS } from "@/lib/pricing/season";
 import { getBooking } from "@/lib/queries";
@@ -36,7 +40,11 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const outstanding = Math.max(0, b.quotedTotalPence - paidPence);
   const depositOutstanding = Math.max(0, b.depositDuePence - paidPence);
   const closed = status === "cancelled" || status === "completed";
-  const needsReview = payments.some((p) => p.needsReview) && status === "expired";
+  const needsReview = payments.some((p) => p.needsReview) && (status === "expired" || status === "cancelled");
+  const isAdmin = user.role === "admin";
+  const refundedOf = (id: string) =>
+    payments.filter((r) => r.kind === "refund" && r.refundOfPaymentId === id).reduce((sum, r) => sum + r.amountPence, 0);
+  const cardMode = stripeMode();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
   const weeks = canEdit && !closed ? await upcomingWeeks() : [];
   if (canEdit && !closed && !weeks.some((w) => w.arrivalDate === b.arrivalDate))
@@ -62,8 +70,9 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         {created && <Notice tone="ok">Provisional booking created. The places are held until the deadline below.</Notice>}
         {needsReview && (
           <Notice tone="error">
-            A payment was recorded after this hold expired and the places had been taken. Contact the customer to agree another
-            week or a refund.
+            {status === "cancelled"
+              ? "A card payment arrived after this booking was cancelled. Refund it below or rebook the customer."
+              : "A payment was recorded after this hold expired and the places had been taken. Contact the customer to agree another week or a refund."}
           </Notice>
         )}
         {status === "expired" && !needsReview && (
@@ -193,18 +202,53 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
               <p className="mt-2 text-sm text-muted">No payments yet.</p>
             ) : (
               <ul className="mt-3 divide-y divide-line text-sm">
-                {payments.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <span>
-                      <strong className="tabular-nums">{money(p.amountPence)}</strong> {p.kind} · {p.method.replace("_", " ")}
-                      {p.reference && <span className="text-muted"> · ref {p.reference}</span>}
-                    </span>
-                    <span className="text-xs text-muted">
-                      {p.paidAt ? dateTime(p.paidAt) : p.status}
-                      {p.needsReview && <span className="ml-2 font-semibold text-accent">needs review</span>}
-                    </span>
-                  </li>
-                ))}
+                {payments.map((p) => {
+                  const refundable = p.kind !== "refund" && p.status === "succeeded" ? p.amountPence - refundedOf(p.id) : 0;
+                  return (
+                    <li key={p.id} className="py-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className={p.kind === "refund" ? "text-accent" : ""}>
+                          <strong className="tabular-nums">
+                            {p.kind === "refund" ? "−" : ""}
+                            {money(p.amountPence)}
+                          </strong>{" "}
+                          {p.kind} · {p.method === "stripe" ? "card (Stripe)" : p.method.replace("_", " ")}
+                          {p.reference && <span className="text-muted"> · {p.reference}</span>}
+                        </span>
+                        <span className="text-xs text-muted">
+                          {p.paidAt ? dateTime(p.paidAt) : p.status}
+                          {p.needsReview && <span className="ml-2 font-semibold text-accent">needs review</span>}
+                        </span>
+                      </div>
+                      {isAdmin && refundable > 0 && (
+                        <details className="mt-2">
+                          <summary className="cursor-pointer text-xs font-semibold text-accent">Refund this payment</summary>
+                          <div className="mt-2 rounded-xl border border-line p-3">
+                            <ActionForm action={refundAction} submitLabel="Refund">
+                              <input type="hidden" name="paymentId" value={p.id} />
+                              <div className="grid gap-3 sm:grid-cols-[140px_1fr]">
+                                <label className="block">
+                                  <Label>Amount (£)</Label>
+                                  <Input name="amount" inputMode="decimal" defaultValue={(refundable / 100).toString()} required />
+                                </label>
+                                <label className="block">
+                                  <Label>Reason</Label>
+                                  <Input name="reason" required placeholder="e.g. Cancelled more than 30 days before arrival" />
+                                </label>
+                              </div>
+                              <label className="flex items-center gap-2 text-sm">
+                                <input type="checkbox" name="confirm" className="accent-[var(--lq-coral)]" />
+                                {p.method === "stripe"
+                                  ? "Refund this amount to the customer's card through Stripe."
+                                  : "I've already sent this money back; record the refund."}
+                              </label>
+                            </ActionForm>
+                          </div>
+                        </details>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {canEdit && !closed && (
@@ -248,14 +292,55 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
                       <Input name="reference" placeholder="e.g. bank reference" />
                     </label>
                     <p className="text-xs text-muted">
-                      Paying the deposit confirms the booking. Paying the total marks it paid in full. Card payments by Stripe
-                      link arrive in Phase 4.
+                      Paying the deposit confirms the booking. Paying the total marks it paid in full.
                     </p>
                   </ActionForm>
                 </div>
               </details>
             )}
           </Card>
+
+          {canEdit && !closed && status !== "expired" && (
+            <Card>
+              <h2 className="text-lg">Card payment link & emails</h2>
+              <p className="mt-1 text-sm text-muted">
+                The link opens a secure Stripe card payment for whatever is owed at that moment, so it never goes out of date.
+                {cardMode === "off" && " Stripe isn't connected yet — the link will ask the customer to pay by bank transfer."}
+                {cardMode === "test" && " Stripe is in test mode — no real money is taken."}
+              </p>
+              {outstanding > 0 && (
+                <div className="mt-4">
+                  <ActionForm action={sendPaymentLinkAction} submitLabel="Create payment link">
+                    <input type="hidden" name="bookingId" value={b.id} />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="block">
+                        <Label>Payment for</Label>
+                        <Select name="kind" defaultValue={depositOutstanding > 0 ? "deposit" : "balance"}>
+                          {depositOutstanding > 0 && <option value="deposit">Deposit · {money(depositOutstanding)}</option>}
+                          <option value="balance">Full balance · {money(outstanding)}</option>
+                        </Select>
+                      </label>
+                      <label className="block">
+                        <Label>Send it</Label>
+                        <Select name="send" defaultValue="email">
+                          <option value="email">Email it to {c.firstName}</option>
+                          <option value="copy">Just give me the link</option>
+                        </Select>
+                      </label>
+                    </div>
+                  </ActionForm>
+                </div>
+              )}
+              {(status === "confirmed" || status === "paid_in_full") && (
+                <div className="mt-4 border-t border-line pt-4">
+                  <ActionForm action={sendConfirmationAction} submitLabel="Email booking details" inline>
+                    <input type="hidden" name="bookingId" value={b.id} />
+                    <span className="text-sm text-muted">Dates, party names, what&apos;s paid and what&apos;s due.</span>
+                  </ActionForm>
+                </div>
+              )}
+            </Card>
+          )}
 
           {canEdit && !closed && (
             <Card>

@@ -15,6 +15,11 @@ const ACTION_LABELS: Record<string, string> = {
   "enquiry.released": "Released",
   "enquiry.status_changed": "Status changed",
   "enquiry.converted": "Converted to booking",
+  "booking.payment_on_cancelled": "Card payment on a cancelled booking — refund or rebook",
+  "booking.expired": "Hold expired",
+  "payment.link_created": "Payment link created",
+  "payment.refunded": "Refund",
+  "email.sent": "Email sent",
   note: "Note",
 };
 
@@ -32,6 +37,12 @@ function summary(action: string, d: Record<string, unknown> | null): string | nu
     case "booking.hold_extended":
     case "booking.hold_reinstated":
       return `+${d.hours}h`;
+    case "payment.refunded":
+      return `${money(d.amountPence)} by ${String(d.method).replace("_", " ")}${d.reference ? ` · ${d.reference}` : ""}`;
+    case "payment.link_created":
+      return `${String(d.kind)} · ${money(d.owedPence)} owed`;
+    case "email.sent":
+      return `${String(d.subject)} → ${String(d.to)}`;
     case "enquiry.created":
       return `via ${d.source}`;
     case "enquiry.converted":

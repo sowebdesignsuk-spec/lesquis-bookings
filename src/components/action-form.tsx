@@ -45,6 +45,14 @@ export function ActionForm({
           </span>
         )}
       </div>
+      {state.copy && !pending && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-canvas p-2">
+          <input readOnly value={state.copy} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 bg-transparent px-2 py-1 text-sm text-ink outline-none" aria-label="Link to copy" />
+          <button type="button" onClick={() => navigator.clipboard?.writeText(state.copy!)} className="rounded-lg px-3 py-1 text-sm font-semibold text-brand hover:bg-surface">
+            Copy
+          </button>
+        </div>
+      )}
     </form>
   );
 }

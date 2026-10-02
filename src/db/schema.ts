@@ -276,6 +276,8 @@ export const payments = pgTable(
     checkoutUrl: text("checkout_url"),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     paidAt: timestamp("paid_at", { withTimezone: true }),
+    /** For refunds: the payment being refunded. */
+    refundOfPaymentId: uuid("refund_of_payment_id"),
     /** Paid after the hold expired — needs staff review before confirming. */
     needsReview: boolean("needs_review").notNull().default(false),
     recordedByUserId: uuid("recorded_by_user_id").references(() => users.id),
@@ -286,6 +288,31 @@ export const payments = pgTable(
     index("payments_booking_idx").on(t.bookingId),
     uniqueIndex("payments_checkout_session_unique").on(t.stripeCheckoutSessionId),
   ],
+);
+
+export const paymentRequestStatus = pgEnum("payment_request_status", ["open", "paid", "cancelled"]);
+
+/**
+ * A payment link sent to a customer (…/pay/<token>). Each click opens a fresh Stripe
+ * Checkout for whatever is owed at that moment, so the link doesn't go stale.
+ * Money actually received is recorded in `payments`, never here.
+ */
+export const paymentRequests = pgTable(
+  "payment_requests",
+  {
+    id: id(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id),
+    kind: paymentKind("kind").notNull(), // deposit | balance
+    tokenHash: text("token_hash").notNull(),
+    status: paymentRequestStatus("status").notNull().default("open"),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id),
+    lastCheckoutSessionId: text("last_checkout_session_id"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("payment_requests_token_unique").on(t.tokenHash), index("payment_requests_booking_idx").on(t.bookingId)],
 );
 
 /** Every Stripe webhook event processed — guarantees exactly-once handling. */

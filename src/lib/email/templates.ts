@@ -55,3 +55,123 @@ export function enquiryReceivedEmail(input: {
   }\n\nThis is an enquiry, not a confirmed booking, and no places have been reserved yet. We'll be in touch within 24 hours.\n\nLes Quis · +44 (0)7711 594854`;
   return { subject, html, text };
 }
+
+/* ---------- Booking emails ---------- */
+
+const button = (href: string, label: string) =>
+  `<p style="margin:22px 0"><a href="${escape(href)}" style="background:#e6513d;color:#fff;text-decoration:none;padding:12px 24px;border-radius:15px;font-weight:700;display:inline-block">${escape(label)}</a></p>`;
+
+const rows = (pairs: Array<[string, string]>) =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;font-size:14px;margin:8px 0 4px">${pairs
+    .map(
+      ([k, v]) =>
+        `<tr><td style="padding:6px 0;color:#6b7280;width:45%">${escape(k)}</td><td style="padding:6px 0;font-weight:700">${escape(v)}</td></tr>`,
+    )
+    .join("")}</table>`;
+
+const signOff = `<p style="line-height:1.6;margin-top:20px">Tight lines,<br>The Les Quis team · <a href="tel:+447711594854" style="color:${BLUE}">+44 (0)7711 594854</a></p>`;
+
+export function paymentRequestEmail(i: {
+  firstName: string;
+  kind: "deposit" | "balance";
+  reference: string;
+  arrival: string;
+  owed: string;
+  link: string;
+  holdEnds?: string | null;
+  balanceDue?: string | null;
+}) {
+  const isDeposit = i.kind === "deposit";
+  const subject = isDeposit ? `Your Les Quis deposit — booking ${i.reference}` : `Your Les Quis balance — booking ${i.reference}`;
+  const intro = isDeposit
+    ? `Great news — we're holding places for your party for the week arriving <strong>${escape(i.arrival)}</strong>. To secure them, please pay the deposit${
+        i.holdEnds ? ` by <strong>${escape(i.holdEnds)}</strong>, when the hold ends` : ""
+      }.`
+    : `Your holiday arriving <strong>${escape(i.arrival)}</strong> is getting close. Here's the link to pay the balance${
+        i.balanceDue ? `, due by <strong>${escape(i.balanceDue)}</strong>` : ""
+      }.`;
+  const html = layout(
+    `Hi ${i.firstName}`,
+    `<p style="line-height:1.6">${intro}</p>
+${rows([["Booking", i.reference], ["Amount", i.owed]])}
+${button(i.link, `Pay ${i.owed} by card`)}
+<p style="line-height:1.6;font-size:13px;color:#6b7280">Secure payment by Stripe. You can also pay by bank transfer — just reply to this email and we'll send the details.</p>
+${signOff}`,
+  );
+  const text = `Hi ${i.firstName},\n\n${
+    isDeposit
+      ? `We're holding places for your party for the week arriving ${i.arrival}. To secure them, please pay the ${i.owed} deposit${i.holdEnds ? ` by ${i.holdEnds}` : ""}.`
+      : `Here's the link to pay the ${i.owed} balance for your holiday arriving ${i.arrival}${i.balanceDue ? ` (due by ${i.balanceDue})` : ""}.`
+  }\n\nBooking: ${i.reference}\nPay by card: ${i.link}\n\nYou can also pay by bank transfer — reply and we'll send the details.\n\nThe Les Quis team · +44 (0)7711 594854`;
+  return { subject, html, text };
+}
+
+export function paymentReceiptEmail(i: {
+  firstName: string;
+  reference: string;
+  amount: string;
+  confirmed: boolean;
+  paidInFull: boolean;
+  outstanding: string;
+  balanceDue?: string | null;
+}) {
+  const subject = i.paidInFull
+    ? `Paid in full — Les Quis booking ${i.reference}`
+    : i.confirmed
+      ? `Booking confirmed — Les Quis ${i.reference}`
+      : `Payment received — Les Quis ${i.reference}`;
+  const status = i.paidInFull
+    ? "Your holiday is now paid in full. We can't wait to see you on the bank!"
+    : i.confirmed
+      ? "Your deposit has been received and your booking is <strong>confirmed</strong>."
+      : "Thank you — we've received your payment.";
+  const pairs: Array<[string, string]> = [
+    ["Booking", i.reference],
+    ["Payment received", i.amount],
+  ];
+  if (!i.paidInFull) pairs.push(["Still to pay", i.outstanding]);
+  if (!i.paidInFull && i.balanceDue) pairs.push(["Balance due by", i.balanceDue]);
+  const html = layout(`Thanks, ${i.firstName}`, `<p style="line-height:1.6">${status}</p>${rows(pairs)}${signOff}`);
+  const text = `Thanks, ${i.firstName}.\n\n${status.replace(/<[^>]+>/g, "")}\n\nBooking: ${i.reference}\nPayment received: ${i.amount}${
+    i.paidInFull ? "" : `\nStill to pay: ${i.outstanding}${i.balanceDue ? `\nBalance due by: ${i.balanceDue}` : ""}`
+  }\n\nThe Les Quis team · +44 (0)7711 594854`;
+  return { subject, html, text };
+}
+
+export function bookingConfirmationEmail(i: {
+  firstName: string;
+  reference: string;
+  arrival: string;
+  departure: string;
+  packageLabel: string;
+  lake: string;
+  party: string[];
+  total: string;
+  paid: string;
+  outstanding: string;
+  balanceDue?: string | null;
+}) {
+  const subject = `Your Les Quis booking ${i.reference}`;
+  const html = layout(
+    `Your trip is booked, ${i.firstName}`,
+    `<p style="line-height:1.6">Here are the details of your Les Quis fishing holiday. Please check the names and let us know of any changes.</p>
+${rows([
+  ["Booking", i.reference],
+  ["Arrive", i.arrival],
+  ["Depart", i.departure],
+  ["Package", i.packageLabel],
+  ["Lake", i.lake],
+  ["Total", i.total],
+  ["Paid so far", i.paid],
+  ["Still to pay", i.outstanding],
+  ...(i.balanceDue ? ([["Balance due by", i.balanceDue]] as Array<[string, string]>) : []),
+])}
+<p style="line-height:1.6;margin-bottom:4px"><strong>Your party</strong></p>
+<ul style="margin:0 0 8px;padding-left:20px;line-height:1.7">${i.party.map((p) => `<li>${escape(p)}</li>`).join("")}</ul>
+${signOff}`,
+  );
+  const text = `Your trip is booked, ${i.firstName}.\n\nBooking: ${i.reference}\nArrive: ${i.arrival}\nDepart: ${i.departure}\nPackage: ${i.packageLabel}\nLake: ${i.lake}\nTotal: ${i.total}\nPaid so far: ${i.paid}\nStill to pay: ${i.outstanding}${
+    i.balanceDue ? `\nBalance due by: ${i.balanceDue}` : ""
+  }\n\nYour party:\n${i.party.map((p) => `- ${p}`).join("\n")}\n\nThe Les Quis team · +44 (0)7711 594854`;
+  return { subject, html, text };
+}
