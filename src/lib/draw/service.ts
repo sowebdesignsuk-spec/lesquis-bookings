@@ -166,6 +166,15 @@ export async function resetDraw(db: Database, arrivalDate: string, by: string) {
   await db.insert(schema.activity).values({ action: "draw.reset", details: { arrivalDate }, actorLabel: by });
 }
 
+/** Clear the whole week: draw order and every swim picked (draw, Elf and Bay). */
+export async function resetWholeDraw(db: Database, arrivalDate: string, by: string) {
+  await db
+    .update(schema.swimAssignments)
+    .set({ drawPosition: null, swimId: null, updatedBy: by })
+    .where(eq(schema.swimAssignments.arrivalDate, arrivalDate));
+  await db.insert(schema.activity).values({ action: "draw.reset", details: { arrivalDate, all: true }, actorLabel: by });
+}
+
 /** Record (or clear, with swimId null) an angler's swim. */
 export async function assignSwim(db: Database, arrivalDate: string, passengerId: string, swimId: string | null, by: string) {
   const { data, angler } = await anglerOnWeek(db, arrivalDate, passengerId);

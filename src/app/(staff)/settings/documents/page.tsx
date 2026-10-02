@@ -1,5 +1,5 @@
 import { desc, inArray } from "drizzle-orm";
-import Link from "next/link";
+import Link from "@/components/link";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
 import { saveBusinessDetailsAction } from "@/lib/documents/actions";

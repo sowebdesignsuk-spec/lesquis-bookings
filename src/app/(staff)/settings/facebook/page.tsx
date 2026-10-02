@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, like } from "drizzle-orm";
-import Link from "next/link";
+import Link from "@/components/link";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
 import { sendMetaTestEventAction, saveMetaSettingsAction } from "@/lib/tracking/actions";

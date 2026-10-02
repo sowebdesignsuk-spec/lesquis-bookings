@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { db } from "@/db";
 import { requireUser } from "@/lib/auth/session";
 import { type CustomerFilter, listCustomers } from "@/lib/customers/service";

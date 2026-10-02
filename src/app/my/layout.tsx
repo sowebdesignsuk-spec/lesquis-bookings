@@ -1,5 +1,5 @@
 import { StagingBanner } from "@/components/staging-banner";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { Metadata } from "next";
 import { getPortalCustomer } from "@/lib/portal/session";
 import { signOutPortal } from "@/lib/portal/actions";

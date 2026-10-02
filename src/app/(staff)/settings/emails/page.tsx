@@ -1,5 +1,5 @@
 import { and, desc, inArray } from "drizzle-orm";
-import Link from "next/link";
+import Link from "@/components/link";
 import { db, schema } from "@/db";
 import { saveAutomationSettingsAction } from "@/lib/automations/actions";
 import { getAutomationSettings } from "@/lib/automations/settings";

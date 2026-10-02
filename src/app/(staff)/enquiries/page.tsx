@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser } from "@/lib/auth/session";
 import { dateShort, dateTime, LAKE_PREFERENCE_LABELS, relative } from "@/lib/format";
 import { enquiryCounts, type EnquiryFilter, listEnquiries } from "@/lib/queries";

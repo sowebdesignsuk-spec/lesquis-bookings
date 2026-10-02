@@ -1,6 +1,6 @@
 import { StagingBanner } from "@/components/staging-banner";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import Link from "next/link";
+import Link from "@/components/link";
 import { db, schema } from "@/db";
 import { signOut } from "@/lib/auth/actions";
 import { requireUser, ROLE_LABELS } from "@/lib/auth/session";

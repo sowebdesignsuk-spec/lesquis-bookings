@@ -4,7 +4,7 @@ import { type Database, schema } from "@/db";
 import { createBooking } from "@/lib/bookings/service";
 import { contact, freshDatabase, seedSeason, TEST_DATABASE_URL } from "@/test/db";
 import { allowedLakes } from "./rules";
-import { assignSwim, drawRemainingAtRandom, listSwims, loadDraw, recordDrawn, resetDraw, saveSwimNames, undoLastDrawn } from "./service";
+import { assignSwim, drawRemainingAtRandom, listSwims, loadDraw, recordDrawn, resetDraw, resetWholeDraw, saveSwimNames, undoLastDrawn } from "./service";
 
 describe("who can fish where", () => {
   it("keeps Elf swims for Elf anglers until they've picked", () => {
@@ -71,6 +71,8 @@ run("swim draw (real Postgres)", () => {
     d = await loadDraw(db, WEEK, T0);
     expect(d.ordered).toHaveLength(0);
     expect(d.takenBy.size).toBe(1); // Ed's Elf swim stays
+    await resetWholeDraw(db, WEEK, "bailiff");
+    expect((await loadDraw(db, WEEK, T0)).takenBy.size).toBe(0); // the full reset clears Elf and Bay too
     await db.delete(schema.activity);
   });
 

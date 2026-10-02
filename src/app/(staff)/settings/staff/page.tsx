@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { asc, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser, ROLE_LABELS } from "@/lib/auth/session";

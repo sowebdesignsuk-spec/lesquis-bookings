@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser } from "@/lib/auth/session";
 import { BOOKING_TYPE_LABELS, dateShort, money, STATUS_LABELS } from "@/lib/format";
 import { listBookings } from "@/lib/queries";

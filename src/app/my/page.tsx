@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { db } from "@/db";
 import { BOOKING_TYPE_LABELS, dateLong, STATUS_LABELS } from "@/lib/format";
 import { customerBookings } from "@/lib/portal/service";

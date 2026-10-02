@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { BOOKING_TYPE_LABELS, dateLong, dateShort, LAKE_PREFERENCE_LABELS, money, plural } from "@/lib/format";

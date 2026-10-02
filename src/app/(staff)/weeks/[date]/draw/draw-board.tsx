@@ -8,6 +8,7 @@ import {
   drawRandomAction,
   recordDrawnAction,
   resetDrawAction,
+  resetWholeDrawAction,
   undoDrawnAction,
 } from "@/lib/draw/actions";
 import { allowedLakes, type DrawGroup, LAKE_NAMES, type SwimLake } from "@/lib/draw/rules";
@@ -41,6 +42,7 @@ export function DrawBoard(props: {
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<ActionState | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
 
   const all = [...ordered, ...unordered, ...elf, ...bay];
   const holder = new Map(all.filter((a) => a.swimId).map((a) => [a.swimId!, a]));
@@ -49,9 +51,15 @@ export function DrawBoard(props: {
   function act(fn: () => Promise<ActionState>) {
     setMessage(null);
     start(async () => {
-      const r = await fn();
-      if (!r.ok) setMessage(r);
-      router.refresh();
+      try {
+        const r = await fn(); // the server action refreshes this page itself
+        if (!r.ok) {
+          setMessage(r);
+          router.refresh(); // someone else may have changed the draw: show the latest
+        }
+      } catch {
+        setMessage({ ok: false, message: "That didn't save — the connection dropped. Please tap again." });
+      }
     });
   }
 
@@ -95,6 +103,37 @@ export function DrawBoard(props: {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <p className="text-sm text-muted">{pending ? "Saving…" : "Changes save as you tap."}</p>
+        {confirmResetAll ? (
+          <span className="flex flex-wrap items-center gap-2 rounded-xl border border-accent/40 bg-accent/5 px-3 py-2 text-sm">
+            Clear the draw order <strong>and every swim</strong> for this week?
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmResetAll(false);
+                act(() => resetWholeDrawAction(arrivalDate));
+              }}
+              className="rounded-lg bg-accent px-3 py-1.5 font-bold text-white"
+            >
+              Yes, reset
+            </button>
+            <button type="button" onClick={() => setConfirmResetAll(false)} className="font-semibold text-muted underline">
+              Cancel
+            </button>
+          </span>
+        ) : (
+          <button
+            type="button"
+            disabled={pending || all.every((a) => a.drawPosition === null && !a.swimId)}
+            onClick={() => setConfirmResetAll(true)}
+            className="rounded-full border border-accent/50 px-4 py-2 text-sm font-semibold text-accent hover:bg-accent/5 disabled:opacity-40"
+          >
+            Reset draw
+          </button>
+        )}
+      </div>
+
       {message && !message.ok && (
         <p role="alert" className="rounded-xl bg-accent/10 p-3 text-sm font-semibold text-accent">
           {message.message}

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import type { ActionState } from "@/lib/action-state";
 import { requireUser } from "@/lib/auth/session";
-import { assignSwim, DrawError, drawRemainingAtRandom, recordDrawn, resetDraw, saveSwimNames, type SwimLake, undoLastDrawn } from "./service";
+import { assignSwim, DrawError, drawRemainingAtRandom, recordDrawn, resetDraw, resetWholeDraw, saveSwimNames, type SwimLake, undoLastDrawn } from "./service";
 
 const DRAW_ROLES = ["admin", "staff", "bailiff"] as const;
 const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
@@ -35,6 +35,9 @@ export async function undoDrawnAction(arrivalDate: string) {
 }
 export async function resetDrawAction(arrivalDate: string) {
   return run(arrivalDate, (by) => resetDraw(db(), arrivalDate, by), "Draw cleared");
+}
+export async function resetWholeDrawAction(arrivalDate: string) {
+  return run(arrivalDate, (by) => resetWholeDraw(db(), arrivalDate, by), "Draw and all swims cleared");
 }
 export async function assignSwimAction(arrivalDate: string, passengerId: string, swimId: string | null) {
   return run(arrivalDate, (by) => assignSwim(db(), arrivalDate, passengerId, swimId, by), "Saved");

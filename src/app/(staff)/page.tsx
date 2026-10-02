@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser } from "@/lib/auth/session";
 import { dateLong, dateShort, dateTime, money, relative } from "@/lib/format";
 import { seasonsList, todayData } from "@/lib/queries";
