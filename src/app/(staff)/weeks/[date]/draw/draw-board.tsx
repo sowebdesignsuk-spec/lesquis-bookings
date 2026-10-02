@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import type { ActionState } from "@/lib/action-state";
 import {
   assignSwimAction,
@@ -43,6 +43,13 @@ export function DrawBoard(props: {
   const [message, setMessage] = useState<ActionState | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
+  // Until the page is interactive, taps would do nothing — so show everything as not ready yet.
+  const ready = useSyncExternalStore(
+    () => () => {},
+    () => true, // in the browser, once interactive
+    () => false, // server render
+  );
+  const busy = pending || !ready;
 
   const all = [...ordered, ...unordered, ...elf, ...bay];
   const holder = new Map(all.filter((a) => a.swimId).map((a) => [a.swimId!, a]));
@@ -76,7 +83,7 @@ export function DrawBoard(props: {
       <select
         aria-label={`Swim for ${a.name}`}
         value={a.swimId ?? ""}
-        disabled={pending}
+        disabled={busy}
         onChange={(e) => act(() => assignSwimAction(arrivalDate, a.passengerId, e.target.value || null))}
         className={cx(
           "w-full rounded-xl border bg-surface px-3 py-2.5 text-base font-semibold sm:w-56",
@@ -104,7 +111,7 @@ export function DrawBoard(props: {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <p className="text-sm text-muted">{pending ? "Saving…" : "Changes save as you tap."}</p>
+        <p className="text-sm text-muted">{!ready ? "Loading…" : pending ? "Saving…" : "Changes save as you tap."}</p>
         {confirmResetAll ? (
           <span className="flex flex-wrap items-center gap-2 rounded-xl border border-accent/40 bg-accent/5 px-3 py-2 text-sm">
             Clear the draw order <strong>and every swim</strong> for this week?
@@ -125,7 +132,7 @@ export function DrawBoard(props: {
         ) : (
           <button
             type="button"
-            disabled={pending || all.every((a) => a.drawPosition === null && !a.swimId)}
+            disabled={busy || all.every((a) => a.drawPosition === null && !a.swimId)}
             onClick={() => setConfirmResetAll(true)}
             className="rounded-full border border-accent/50 px-4 py-2 text-sm font-semibold text-accent hover:bg-accent/5 disabled:opacity-40"
           >
@@ -157,7 +164,7 @@ export function DrawBoard(props: {
                   <button
                     key={a.passengerId}
                     type="button"
-                    disabled={pending}
+                    disabled={busy}
                     onClick={() => act(() => recordDrawnAction(arrivalDate, a.passengerId))}
                     className="flex items-center justify-between rounded-xl border-2 border-line bg-canvas px-4 py-3 text-left text-base font-semibold hover:border-brand active:scale-[0.99] disabled:opacity-60"
                   >
@@ -169,7 +176,7 @@ export function DrawBoard(props: {
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={pending}
+                  disabled={busy}
                   onClick={() => act(() => drawRandomAction(arrivalDate))}
                   className="rounded-xl border border-line px-4 py-2 text-sm font-semibold hover:bg-canvas"
                 >
@@ -182,7 +189,7 @@ export function DrawBoard(props: {
           )}
           {ordered.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2 text-sm">
-              <button type="button" disabled={pending} onClick={() => act(() => undoDrawnAction(arrivalDate))} className="font-semibold text-brand underline">
+              <button type="button" disabled={busy} onClick={() => act(() => undoDrawnAction(arrivalDate))} className="font-semibold text-brand underline">
                 Undo last name
               </button>
               <span className="text-muted">·</span>
