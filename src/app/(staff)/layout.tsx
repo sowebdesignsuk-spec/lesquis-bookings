@@ -10,6 +10,7 @@ export default async function StaffLayout({ children }: LayoutProps<"/">) {
     { href: "/weeks", label: "Week board" },
     ...(user.role !== "bailiff" ? [{ href: "/enquiries", label: "Enquiries" }] : []),
     { href: "/bookings", label: "Bookings" },
+    { href: "/bait", label: "Bait" },
     ...(user.role !== "bailiff" ? [{ href: "/reports", label: "Reports" }] : []),
     ...(user.role === "admin" ? [{ href: "/settings", label: "Settings" }] : []),
   ];

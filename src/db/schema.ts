@@ -478,3 +478,35 @@ export const swimAssignments = pgTable(
     uniqueIndex("swim_assignments_position_unique").on(t.arrivalDate, t.drawPosition).where(sql`${t.drawPosition} is not null`),
   ],
 );
+
+/* ---------- Bait shop (WooCommerce) ---------- */
+
+/** Orders from the lesquis.com WooCommerce bait shop, received by webhook and matched to bookings. */
+export const baitOrders = pgTable(
+  "bait_orders",
+  {
+    id: id(),
+    wooOrderId: integer("woo_order_id").notNull(),
+    wooNumber: text("woo_number"),
+    status: text("status").notNull(),
+    orderedAt: timestamp("ordered_at", { withTimezone: true }),
+    customerName: text("customer_name"),
+    email: text("email"),
+    phone: text("phone"),
+    totalPence: integer("total_pence").notNull().default(0),
+    currency: text("currency"),
+    /** [{ name, quantity, totalPence, sku }] */
+    items: jsonb("items").notNull(),
+    /** Booking reference the customer typed at checkout (if any). */
+    referenceGiven: text("reference_given"),
+    customerNote: text("customer_note"),
+    bookingId: uuid("booking_id").references(() => bookings.id),
+    /** reference | note | email | staff */
+    matchedBy: text("matched_by"),
+    preparedAt: timestamp("prepared_at", { withTimezone: true }),
+    preparedBy: text("prepared_by"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("bait_orders_woo_unique").on(t.wooOrderId), index("bait_orders_booking_idx").on(t.bookingId)],
+);

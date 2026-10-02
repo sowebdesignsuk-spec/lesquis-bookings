@@ -58,6 +58,12 @@ export default async function WeekPage({ params }: PageProps<"/weeks/[date]">) {
             >
               Swim draw
             </Link>
+            <Link
+              href={`/bait?week=${date}`}
+              className="rounded-[var(--radius-pill)] border border-line bg-surface px-4 py-2 text-sm font-semibold hover:bg-canvas"
+            >
+              Bait prep
+            </Link>
             <a
               href={`/weeks/${date}/manifest.csv`}
               className="rounded-[var(--radius-pill)] border border-line bg-surface px-4 py-2 text-sm font-semibold hover:bg-canvas"

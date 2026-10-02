@@ -17,6 +17,7 @@ import {
 } from "@/lib/bookings/actions";
 import { stripeMode } from "@/lib/payments/stripe";
 import { sendRebookOfferAction } from "@/lib/rebook/actions";
+import { ordersForBooking } from "@/lib/bait/service";
 import { sameWeekNextYear } from "@/lib/rebook/service";
 import { db, schema } from "@/db";
 import { eq } from "drizzle-orm";
@@ -56,6 +57,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const openRequests = customerRequests.filter((r) => r.status === "open");
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
   const weeks = canEdit && !closed ? await upcomingWeeks() : [];
+  const baitOrders = await ordersForBooking(db(), b.id);
   const tripOver = departureDate(b.arrivalDate) <= today && status !== "cancelled" && status !== "expired";
   const [rebookOffer] = tripOver
     ? await db().select().from(schema.rebookOffers).where(eq(schema.rebookOffers.bookingId, b.id))
@@ -464,6 +466,32 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
               </div>
             )}
           </Card>
+
+          {baitOrders.length > 0 && (
+            <Card>
+              <h2 className="text-lg">Bait orders</h2>
+              <ul className="mt-2 divide-y divide-line text-sm">
+                {baitOrders.map((o) => (
+                  <li key={o.id} className="py-2">
+                    <p className="flex justify-between gap-2 font-semibold">
+                      <span>Order #{o.wooNumber}</span>
+                      <span className="tabular-nums">{money(o.totalPence)}</span>
+                    </p>
+                    <p className="text-muted">
+                      {(o.items as Array<{ name: string; quantity: number }>).map((it) => `${it.quantity} × ${it.name}`).join(", ")}
+                    </p>
+                    <p className="text-xs text-muted">
+                      {o.status}
+                      {o.preparedAt ? " · ready" : ""} · matched by {o.matchedBy}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <Link href={`/bait?week=${b.arrivalDate}`} className="mt-2 inline-block text-sm font-semibold text-brand underline">
+                Bait prep for this week
+              </Link>
+            </Card>
+          )}
 
           {canEdit && (
             <Card>

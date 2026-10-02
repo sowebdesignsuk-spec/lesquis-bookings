@@ -26,6 +26,7 @@ export default async function SettingsPage() {
       text: "Connect your Meta Pixel so Facebook and Instagram ads get credit for enquiries and bookings.",
     },
     { href: "/settings/documents", title: "Documents", text: "Business name, address and small print on PDF booking confirmations and invoices." },
+    { href: "/settings/bait", title: "Bait shop", text: "Connect the lesquis.com WooCommerce bait shop so orders arrive here, matched to bookings." },
     { href: "/settings/swims", title: "Swims", text: "The swims on each lake, as the bailiff sees them on the swim draw screen." },
     { href: "/settings/staff", title: "Staff", text: "Add staff, choose their role, or remove access." },
     {
