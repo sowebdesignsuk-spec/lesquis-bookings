@@ -22,8 +22,18 @@ export interface SendResult {
 
 const DEFAULT_FROM = "Les Quis Bookings <onboarding@resend.dev>";
 
-export async function sendEmail(email: OutgoingEmail): Promise<SendResult> {
+export async function sendEmail(original: OutgoingEmail): Promise<SendResult> {
   const key = process.env.RESEND_API_KEY;
+  // Staging never emails customers: everything goes to the first admin instead.
+  let email = original;
+  if (process.env.VERCEL_ENV === "preview") {
+    const to = (process.env.STAGING_EMAIL_TO || process.env.ADMIN_EMAILS || "").split(/[\s,;]+/).find((e) => e.includes("@"));
+    if (!to) {
+      console.info(`[email:staging] not sent (no STAGING_EMAIL_TO/ADMIN_EMAILS): ${original.subject} → ${original.to}`);
+      return { ok: true, id: "staging-suppressed" };
+    }
+    email = { ...original, to, subject: `[STAGING → ${original.to}] ${original.subject}` };
+  }
   if (!key) {
     if (process.env.NODE_ENV !== "production") {
       console.info(`\n[email:dev] To: ${email.to}\nSubject: ${email.subject}${email.attachments?.length ? `\nAttachments: ${email.attachments.map((a) => a.filename).join(", ")}` : ""}\n\n${email.text}\n`);

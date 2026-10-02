@@ -1,3 +1,4 @@
+import { StagingBanner } from "@/components/staging-banner";
 import Link from "next/link";
 import { signOut } from "@/lib/auth/actions";
 import { requireUser, ROLE_LABELS } from "@/lib/auth/session";
@@ -17,6 +18,7 @@ export default async function StaffLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
+      <StagingBanner />
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <Link href="/" className="font-[family-name:var(--font-display)] text-lg font-extrabold">

@@ -1,3 +1,4 @@
+import { StagingBanner } from "@/components/staging-banner";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getPortalCustomer } from "@/lib/portal/session";
@@ -10,6 +11,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/my">) {
   const customer = await getPortalCustomer();
   return (
     <div className="flex min-h-full flex-1 flex-col">
+      <StagingBanner />
       <header className="bg-brand text-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/my" className="font-[family-name:var(--font-display)] text-xl font-extrabold">
