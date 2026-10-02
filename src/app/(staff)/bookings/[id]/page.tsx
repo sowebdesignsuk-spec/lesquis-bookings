@@ -434,7 +434,15 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
           <Card>
             <h2 className="text-lg">Lead contact</h2>
             <p className="mt-2 font-semibold">
-              {c.firstName} {c.lastName}
+              {canEdit ? (
+                <Link href={`/customers/${c.id}`} className="text-brand hover:underline">
+                  {c.firstName} {c.lastName}
+                </Link>
+              ) : (
+                <>
+                  {c.firstName} {c.lastName}
+                </>
+              )}
             </p>
             <p className="text-sm">
               <a className="text-brand underline" href={`mailto:${c.email}`}>{c.email}</a>

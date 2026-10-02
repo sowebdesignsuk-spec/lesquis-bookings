@@ -15,6 +15,8 @@ import { PACKAGE_LABELS } from "@/lib/pricing/season";
 import { type Attribution, sourceLabel } from "@/lib/tracking/meta";
 import { enquiryParty } from "@/lib/enquiries/service";
 import { getEnquiry, staffWeekCheck } from "@/lib/queries";
+import { db, schema } from "@/db";
+import { sql } from "drizzle-orm";
 import { upcomingWeeks } from "@/lib/weeks";
 import { ActionForm } from "@/components/action-form";
 import { EnquiryStatusBadge } from "@/components/badges";
@@ -37,6 +39,13 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
   const defaultType = e.lakePreference === "no_preference" ? "draw" : e.lakePreference;
   const done = e.status === "converted" || e.status === "closed";
   const party = enquiryParty(e);
+  const [existing] = await db()
+    .select({
+      id: schema.customers.id,
+      trips: sql<number>`(select count(*)::int from ${schema.bookings} b where b.customer_id = ${schema.customers.id} and b.status in ('confirmed','paid_in_full','completed'))`,
+    })
+    .from(schema.customers)
+    .where(sql`lower(${schema.customers.email}) = ${e.email.toLowerCase()}`);
 
   return (
     <>
@@ -99,6 +108,15 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
               </div>
             </dl>
             {e.message && <p className="mt-4 whitespace-pre-wrap rounded-xl bg-canvas p-3 text-sm">{e.message}</p>}
+            {existing && !e.rebookOfBookingId && (
+              <p className="mt-4 rounded-xl border border-brand/30 bg-brand/5 p-3 text-sm">
+                <strong>Existing customer</strong>
+                {existing.trips ? ` · ${existing.trips} trip${existing.trips === 1 ? "" : "s"} with us` : ""}.{" "}
+                <Link href={`/customers/${existing.id}`} className="font-semibold text-brand underline">
+                  View customer
+                </Link>
+              </p>
+            )}
             {e.rebookOfBookingId && (
               <p className="mt-4 rounded-xl border border-ok/30 bg-ok/5 p-3 text-sm">
                 <strong>Returning customer</strong> asking for the same week again.{" "}

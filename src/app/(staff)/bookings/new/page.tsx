@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/db";
 import { requireUser } from "@/lib/auth/session";
 import { createBookingAction } from "@/lib/bookings/actions";
 import { BOOKING_TYPE_LABELS, dateLong } from "@/lib/format";
@@ -15,7 +17,11 @@ import { Card, Input, Label, PageHeader, Select } from "@/components/ui";
  */
 export default async function NewBookingPage({ searchParams }: PageProps<"/bookings/new">) {
   await requireUser(["admin", "staff"]);
-  const { week } = await searchParams;
+  const { week, customer: customerId } = await searchParams;
+  const [cust] =
+    typeof customerId === "string" && /^[0-9a-f-]{36}$/.test(customerId)
+      ? await db().select().from(schema.customers).where(eq(schema.customers.id, customerId))
+      : [];
   const weeks = await upcomingWeeks();
   const selected = typeof week === "string" && weeks.some((w) => w.arrivalDate === week) ? week : "";
   const check = selected ? await staffWeekCheck(selected, 1) : null;
@@ -68,22 +74,22 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
               </label>
               <label className="block">
                 <Label>Lead contact first name</Label>
-                <Input name="firstName" required autoComplete="off" />
+                <Input name="firstName" defaultValue={cust?.firstName} required autoComplete="off" />
               </label>
               <label className="block">
                 <Label>Last name</Label>
-                <Input name="lastName" required autoComplete="off" />
+                <Input name="lastName" defaultValue={cust?.lastName} required autoComplete="off" />
               </label>
               <label className="block">
                 <Label>Email</Label>
-                <Input name="email" type="email" required autoComplete="off" />
+                <Input name="email" type="email" defaultValue={cust?.email} required autoComplete="off" />
               </label>
               <label className="block">
                 <Label hint="optional">Phone</Label>
-                <Input name="phone" type="tel" autoComplete="off" />
+                <Input name="phone" type="tel" defaultValue={cust?.phone ?? undefined} autoComplete="off" />
               </label>
             </div>
-            <PartyEditor initialAnglers={[null]} initialNonAnglers={[]} />
+            <PartyEditor initialAnglers={[cust ? `${cust.firstName} ${cust.lastName}` : null]} initialNonAnglers={[]} />
             <details className="rounded-xl bg-canvas p-3 text-sm">
               <summary className="cursor-pointer font-semibold">Price adjustment (optional)</summary>
               <div className="mt-3 grid gap-3 sm:grid-cols-[140px_1fr]">
