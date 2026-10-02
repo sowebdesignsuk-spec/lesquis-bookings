@@ -1,0 +1,331 @@
+/**
+ * Database schema (Neon Postgres via Drizzle ORM).
+ * Money is stored as integer pence. Calendar dates (arrival Saturdays) are `date`;
+ * moments in time are `timestamptz`.
+ */
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+const id = () => uuid("id").primaryKey().defaultRandom();
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () =>
+  timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date());
+
+/* ---------- Enums ---------- */
+
+export const packageType = pgEnum("package_type", ["full_package", "self_drive"]);
+export const bookingType = pgEnum("booking_type", ["draw", "bay", "elf_exclusive", "bay_exclusive"]);
+export const lakePreference = pgEnum("lake_preference", [
+  "draw",
+  "bay",
+  "elf_exclusive",
+  "bay_exclusive",
+  "no_preference",
+]);
+export const bookingStatus = pgEnum("booking_status", [
+  "provisional",
+  "confirmed",
+  "paid_in_full",
+  "completed",
+  "cancelled",
+  "expired",
+]);
+export const enquiryStatus = pgEnum("enquiry_status", [
+  "new",
+  "contacted",
+  "waiting_for_customer",
+  "waitlist",
+  "converted",
+  "closed",
+]);
+export const enquirySource = pgEnum("enquiry_source", ["website", "phone", "email", "staff"]);
+export const passengerRole = pgEnum("passenger_role", ["angler", "non_angler"]);
+export const userRole = pgEnum("user_role", ["admin", "staff", "bailiff", "customer"]);
+export const paymentKind = pgEnum("payment_kind", ["deposit", "balance", "adjustment", "refund"]);
+export const paymentMethod = pgEnum("payment_method", ["stripe", "bank_transfer", "cash", "other"]);
+export const paymentStatus = pgEnum("payment_status", ["requested", "succeeded", "failed", "expired", "refunded"]);
+
+/* ---------- People & access ---------- */
+
+export const users = pgTable(
+  "users",
+  {
+    id: id(),
+    email: text("email").notNull(),
+    name: text("name"),
+    role: userRole("role").notNull(),
+    active: boolean("active").notNull().default(true),
+    lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("users_email_unique").on(sql`lower(${t.email})`)],
+);
+
+export const sessions = pgTable("sessions", {
+  id: text("id").primaryKey(), // hashed session token
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
+
+export const magicLinks = pgTable("magic_links", {
+  tokenHash: text("token_hash").primaryKey(),
+  email: text("email").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export const customers = pgTable(
+  "customers",
+  {
+    id: id(),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("customers_email_unique").on(sql`lower(${t.email})`)],
+);
+
+/* ---------- Seasons, weeks, capacity & prices ---------- */
+
+export const seasons = pgTable("seasons", {
+  year: integer("year").primaryKey(),
+  firstSaturday: date("first_saturday").notNull(),
+  lastSaturday: date("last_saturday").notNull(),
+  // Capacity values (see src/lib/capacity/engine.ts) — editable per season.
+  drawPool: integer("draw_pool").notNull().default(18),
+  oldLongSwims: integer("old_long_swims").notNull().default(13),
+  elfSwims: integer("elf_swims").notNull().default(5),
+  elfExclusiveMin: integer("elf_exclusive_min").notNull().default(1),
+  bay: integer("bay").notNull().default(6),
+  bayExclusiveMin: integer("bay_exclusive_min").notNull().default(6),
+  bayExclusiveMax: integer("bay_exclusive_max").notNull().default(6),
+  depositPerAnglerPence: integer("deposit_per_angler_pence").notNull().default(25_000),
+  depositPerNonAnglerPence: integer("deposit_per_non_angler_pence").notNull().default(0),
+  balanceWeeksBefore: integer("balance_weeks_before").notNull().default(8),
+  holdHours: integer("hold_hours").notNull().default(48),
+  publicBookingOpen: boolean("public_booking_open").notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** One row per arrival Saturday. Booking writes lock this row to prevent overbooking. */
+export const tripWeeks = pgTable(
+  "trip_weeks",
+  {
+    arrivalDate: date("arrival_date").primaryKey(),
+    seasonYear: integer("season_year")
+      .notNull()
+      .references(() => seasons.year),
+    packageType: packageType("package_type").notNull(),
+    open: boolean("open").notNull().default(true),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("trip_weeks_season_idx").on(t.seasonYear)],
+);
+
+export const prices = pgTable(
+  "prices",
+  {
+    seasonYear: integer("season_year")
+      .notNull()
+      .references(() => seasons.year),
+    packageType: packageType("package_type").notNull(),
+    anglerPence: integer("angler_pence").notNull(),
+    elfExclusiveAnglerPence: integer("elf_exclusive_angler_pence").notNull(),
+    nonAnglerPence: integer("non_angler_pence").notNull(),
+    foodPackagePence: integer("food_package_pence"),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.seasonYear, t.packageType] })],
+);
+
+/* ---------- Enquiries ---------- */
+
+export const enquiries = pgTable(
+  "enquiries",
+  {
+    id: id(),
+    source: enquirySource("source").notNull().default("website"),
+    status: enquiryStatus("status").notNull().default("new"),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone"),
+    arrivalDate: date("arrival_date"),
+    lakePreference: lakePreference("lake_preference").notNull().default("no_preference"),
+    packageType: packageType("package_type"),
+    anglers: integer("anglers").notNull(),
+    nonAnglers: integer("non_anglers").notNull().default(0),
+    message: text("message"),
+    /** What the widget told the visitor at the time (true = bookable). */
+    shownBookable: boolean("shown_bookable"),
+    waitlistRequested: boolean("waitlist_requested").notNull().default(false),
+    assignedToUserId: uuid("assigned_to_user_id").references(() => users.id),
+    followUpOn: date("follow_up_on"),
+    customerId: uuid("customer_id").references(() => customers.id),
+    /** Client-supplied key so retried submissions never create duplicates. */
+    idempotencyKey: text("idempotency_key"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("enquiries_idempotency_unique").on(t.idempotencyKey),
+    index("enquiries_status_idx").on(t.status),
+    index("enquiries_arrival_idx").on(t.arrivalDate),
+  ],
+);
+
+/* ---------- Bookings ---------- */
+
+export const bookings = pgTable(
+  "bookings",
+  {
+    id: id(),
+    reference: text("reference").notNull(), // e.g. LQ27-0412
+    arrivalDate: date("arrival_date")
+      .notNull()
+      .references(() => tripWeeks.arrivalDate),
+    bookingType: bookingType("booking_type").notNull(),
+    packageType: packageType("package_type").notNull(),
+    status: bookingStatus("status").notNull().default("provisional"),
+    holdExpiresAt: timestamp("hold_expires_at", { withTimezone: true }),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    enquiryId: uuid("enquiry_id").references(() => enquiries.id),
+    quotedTotalPence: integer("quoted_total_pence").notNull().default(0),
+    adjustmentPence: integer("adjustment_pence").notNull().default(0),
+    adjustmentReason: text("adjustment_reason"),
+    depositDuePence: integer("deposit_due_pence").notNull().default(0),
+    balanceDueOn: date("balance_due_on"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancellationReason: text("cancellation_reason"),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("bookings_reference_unique").on(t.reference),
+    uniqueIndex("bookings_enquiry_unique").on(t.enquiryId), // one booking per enquiry
+    index("bookings_arrival_idx").on(t.arrivalDate),
+    index("bookings_customer_idx").on(t.customerId),
+  ],
+);
+
+export const passengers = pgTable(
+  "passengers",
+  {
+    id: id(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    role: passengerRole("role").notNull(),
+    isLead: boolean("is_lead").notNull().default(false),
+    /** Null until supplied — shown as "TBC". */
+    fullName: text("full_name"),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("passengers_booking_idx").on(t.bookingId)],
+);
+
+/* ---------- Payments ---------- */
+
+export const payments = pgTable(
+  "payments",
+  {
+    id: id(),
+    bookingId: uuid("booking_id")
+      .notNull()
+      .references(() => bookings.id),
+    kind: paymentKind("kind").notNull(),
+    method: paymentMethod("method").notNull(),
+    status: paymentStatus("status").notNull(),
+    amountPence: integer("amount_pence").notNull(),
+    reference: text("reference"),
+    stripeCheckoutSessionId: text("stripe_checkout_session_id"),
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
+    checkoutUrl: text("checkout_url"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    /** Paid after the hold expired — needs staff review before confirming. */
+    needsReview: boolean("needs_review").notNull().default(false),
+    recordedByUserId: uuid("recorded_by_user_id").references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("payments_booking_idx").on(t.bookingId),
+    uniqueIndex("payments_checkout_session_unique").on(t.stripeCheckoutSessionId),
+  ],
+);
+
+/** Every Stripe webhook event processed — guarantees exactly-once handling. */
+export const stripeEvents = pgTable("stripe_events", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  processedAt: timestamp("processed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/* ---------- Communication & history ---------- */
+
+export const emailLog = pgTable(
+  "email_log",
+  {
+    id: id(),
+    bookingId: uuid("booking_id").references(() => bookings.id),
+    enquiryId: uuid("enquiry_id").references(() => enquiries.id),
+    toEmail: text("to_email").notNull(),
+    template: text("template").notNull(),
+    subject: text("subject").notNull(),
+    providerMessageId: text("provider_message_id"),
+    sentByUserId: uuid("sent_by_user_id").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("email_log_booking_idx").on(t.bookingId)],
+);
+
+/** Timeline entries for bookings and enquiries (creation, edits, notes, payments, emails). */
+export const activity = pgTable(
+  "activity",
+  {
+    id: id(),
+    bookingId: uuid("booking_id").references(() => bookings.id),
+    enquiryId: uuid("enquiry_id").references(() => enquiries.id),
+    action: text("action").notNull(),
+    details: jsonb("details"),
+    note: text("note"),
+    actorUserId: uuid("actor_user_id").references(() => users.id),
+    actorLabel: text("actor_label").notNull(), // staff email, "system" or "website"
+    createdAt: createdAt(),
+  },
+  (t) => [index("activity_booking_idx").on(t.bookingId), index("activity_enquiry_idx").on(t.enquiryId)],
+);

@@ -1,26 +1,43 @@
 @import "tailwindcss";
 
+/* Les Quis brand tokens, taken from lesquis.com (October 2026). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --lq-blue: #0088cf;
+  --lq-blue-dark: #006ba3;
+  --lq-coral: #e6513d;
+  --lq-ink: #333333;
+  --lq-muted: #6b7280;
+  --lq-line: #e5e7eb;
+  --lq-surface: #ffffff;
+  --lq-canvas: #f5f8fa;
+  --lq-ok: #2f855a;
+  --lq-warn: #b7791f;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-brand: var(--lq-blue);
+  --color-brand-dark: var(--lq-blue-dark);
+  --color-accent: var(--lq-coral);
+  --color-ink: var(--lq-ink);
+  --color-muted: var(--lq-muted);
+  --color-line: var(--lq-line);
+  --color-surface: var(--lq-surface);
+  --color-canvas: var(--lq-canvas);
+  --color-ok: var(--lq-ok);
+  --color-warn: var(--lq-warn);
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+  --font-display: var(--font-noto), var(--font-manrope), sans-serif;
+  --radius-pill: 15px;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--lq-canvas);
+  color: var(--lq-ink);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 800;
 }
