@@ -95,12 +95,13 @@ export async function staffWeekCheck(arrivalDate: string, anglers: number) {
 
 /* ---------- Bookings ---------- */
 
-export async function listBookings(opts: { q?: string; status?: string; from?: string }) {
+export async function listBookings(opts: { q?: string; status?: string; from?: string; to?: string }) {
   const b = schema.bookings;
   const c = schema.customers;
   const conds = [];
   if (opts.status && opts.status !== "all") conds.push(eq(b.status, opts.status as never));
   if (opts.from) conds.push(gte(b.arrivalDate, opts.from));
+  if (opts.to) conds.push(lte(b.arrivalDate, opts.to));
   if (opts.q?.trim()) {
     const like = `%${opts.q.trim()}%`;
     conds.push(

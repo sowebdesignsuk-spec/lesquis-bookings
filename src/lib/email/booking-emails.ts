@@ -11,7 +11,7 @@ import { createPaymentRequest, type RequestKind } from "@/lib/payments/service";
 import { appUrl } from "@/lib/payments/stripe";
 import { departureDate, PACKAGE_LABELS } from "@/lib/pricing/season";
 import { type OutgoingEmail, sendEmail } from "./send";
-import { bookingConfirmationEmail, paymentReceiptEmail, paymentRequestEmail } from "./templates";
+import { bookingConfirmationEmail, paymentReceiptEmail, paymentRequestEmail, withPortalLink } from "./templates";
 
 export interface EmailOutcome {
   sent: boolean;
@@ -35,7 +35,7 @@ async function deliver(
   email: OutgoingEmail,
   actor: Actor,
 ): Promise<EmailOutcome> {
-  const result = await sendEmail(email);
+  const result = await sendEmail(withPortalLink(email, `${appUrl()}/my`));
   if (!result.ok) return { sent: false, error: result.error };
   await db.insert(schema.emailLog).values({
     bookingId,

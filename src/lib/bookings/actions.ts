@@ -81,6 +81,24 @@ export async function createBookingAction(_prev: ActionState, fd: FormData): Pro
   } catch (e) {
     return fail(e);
   }
+  // Every new booking is set up for the customer portal automatically: email the lead
+  // contact a sign-in link (best effort — the booking is already saved).
+  try {
+    const { issuePortalLink } = await import("@/lib/portal/links");
+    const r = await issuePortalLink(db(), v.email, { invited: true });
+    if (r.status === "sent") {
+      const { schema } = await import("@/db");
+      await db().insert(schema.activity).values({
+        action: "customer.portal_invited",
+        bookingId: id,
+        details: { to: v.email, emailed: true, automatic: true },
+        actorUserId: user.id,
+        actorLabel: user.email,
+      });
+    }
+  } catch (e) {
+    console.error("[portal] automatic invite failed", e);
+  }
   redirect(`/bookings/${id}?created=1`);
 }
 

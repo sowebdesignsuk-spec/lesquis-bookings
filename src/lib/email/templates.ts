@@ -69,7 +69,22 @@ const rows = (pairs: Array<[string, string]>) =>
     )
     .join("")}</table>`;
 
-const signOff = `<p style="line-height:1.6;margin-top:20px">Tight lines,<br>The Les Quis team · <a href="tel:+447711594854" style="color:${BLUE}">+44 (0)7711 594854</a></p>`;
+const signOff = `<p style="line-height:1.6;margin-top:20px">Tight lines,<br>The Les Quis team · <a href="tel:+447711594854" style="color:${BLUE}">+44 (0)7711 594854</a></p>{{PORTAL}}`;
+
+/**
+ * Every booking email ends with a link to the customer portal. Templates leave a {{PORTAL}}
+ * marker; this fills it in (or removes it) at send time.
+ */
+export function withPortalLink<T extends { html: string; text: string }>(mail: T, portalUrl: string | null): T {
+  const html = mail.html.replace(
+    "{{PORTAL}}",
+    portalUrl
+      ? `<p style="line-height:1.6;font-size:13px;background:#f5f8fa;border-radius:12px;padding:10px 14px;margin-top:16px">See your booking, add party names and pay online any time: <a href="${escape(portalUrl)}" style="color:${BLUE};font-weight:700">Manage your booking</a> (sign in with this email address).</p>`
+      : "",
+  );
+  const text = portalUrl ? `${mail.text}\n\nManage your booking online any time: ${portalUrl} (sign in with this email address).` : mail.text;
+  return { ...mail, html, text };
+}
 
 export interface EmailBankDetails {
   accountName: string;
@@ -224,5 +239,5 @@ ${button(i.link, "View my booking")}
 ${signOff}`,
   );
   const text = `Hi ${i.firstName},\n\nView your Les Quis booking: ${i.link}\n\nThe link works once and expires in ${i.minutes} minutes.\n\nThe Les Quis team · +44 (0)7711 594854`;
-  return { subject, html, text };
+  return withPortalLink({ subject, html, text }, null); // the email itself is the portal link
 }

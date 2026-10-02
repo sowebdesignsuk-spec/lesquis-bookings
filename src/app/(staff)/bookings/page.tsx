@@ -12,8 +12,17 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
   const status = typeof sp.status === "string" ? sp.status : "active";
   const showPast = sp.past === "1";
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const from = isDate(sp.from) ? sp.from : "";
+  const to = isDate(sp.to) ? sp.to : "";
 
-  let rows = await listBookings({ q, status: status === "active" ? "all" : status, from: showPast ? undefined : today });
+  let rows = await listBookings({
+    q,
+    status: status === "active" ? "all" : status,
+    // An explicit "arriving from" date wins; otherwise hide past trips unless asked.
+    from: from || (showPast ? undefined : today),
+    to: to || undefined,
+  });
   if (status === "active") rows = rows.filter((r) => !["cancelled", "expired"].includes(r.status));
   if (status === "expired") rows = rows.filter((r) => r.status === "expired");
 
@@ -31,14 +40,31 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
           <option value="cancelled">Cancelled</option>
           <option value="all">All</option>
         </Select>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="text-sm">
+          <span className="mb-1 block font-semibold">Arriving from</span>
+          <Input type="date" name="from" defaultValue={from} className="w-auto!" />
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block font-semibold">to</span>
+          <Input type="date" name="to" defaultValue={to} className="w-auto!" />
+        </label>
+        <label className="flex items-center gap-2 pb-2 text-sm">
           <input type="checkbox" name="past" value="1" defaultChecked={showPast} className="accent-[var(--lq-blue)]" />
           Include past trips
         </label>
         <button className="rounded-[var(--radius-pill)] border border-line bg-surface px-4 py-2 text-sm font-semibold hover:bg-canvas">
           Search
         </button>
+        {(q || from || to || status !== "active" || showPast) && (
+          <Link href="/bookings" className="pb-2 text-sm font-semibold text-brand hover:underline">
+            Clear filters
+          </Link>
+        )}
       </form>
+      <p className="-mt-2 mb-4 text-sm text-muted">
+        {rows.length} booking{rows.length === 1 ? "" : "s"}
+        {from || to ? ` arriving ${from ? `from ${dateShort(from)} ${from.slice(0, 4)}` : ""}${to ? ` to ${dateShort(to)} ${to.slice(0, 4)}` : ""}` : ""}
+      </p>
 
       {rows.length === 0 ? (
         <EmptyState>No bookings match.</EmptyState>
