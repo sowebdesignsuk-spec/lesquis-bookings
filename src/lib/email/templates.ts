@@ -31,3 +31,27 @@ export function signInEmail(link: string, minutes: number) {
   const text = `Sign in to Les Quis Bookings:\n${link}\n\nThe link works once and expires in ${minutes} minutes. If you didn't ask for this, ignore this email.`;
   return { subject, html, text };
 }
+
+export function enquiryReceivedEmail(input: {
+  firstName: string;
+  arrival: string; // already formatted, e.g. "Saturday 15 May 2027"
+  party: string; // e.g. "4 anglers and 1 non-angler"
+  waitlist: boolean;
+}) {
+  const subject = input.waitlist ? "We've added you to the Les Quis waitlist" : "We've received your Les Quis booking enquiry";
+  const intro = input.waitlist
+    ? `Thanks for your interest in the week arriving <strong>${escape(input.arrival)}</strong>. It isn't currently available for your party, so we've noted you on our waitlist and will be in touch if space comes up.`
+    : `Thanks for your enquiry for the week arriving <strong>${escape(input.arrival)}</strong> for ${escape(input.party)}.`;
+  const html = layout(
+    `Thanks, ${input.firstName}`,
+    `<p style="line-height:1.6">${intro}</p>
+<p style="line-height:1.6;background:#f5f8fa;border-radius:12px;padding:12px 14px"><strong>Please note:</strong> this is an enquiry, not a confirmed booking, and no places have been reserved yet. Our team will be in touch within 24 hours to talk through your trip and the deposit.</p>
+<p style="line-height:1.6">If you need us sooner, call <a href="tel:+447711594854" style="color:${BLUE}">+44 (0)7711 594854</a>.</p>`,
+  );
+  const text = `Thanks, ${input.firstName}.\n\n${
+    input.waitlist
+      ? `The week arriving ${input.arrival} isn't currently available for your party, so we've added you to our waitlist.`
+      : `We've received your enquiry for the week arriving ${input.arrival} for ${input.party}.`
+  }\n\nThis is an enquiry, not a confirmed booking, and no places have been reserved yet. We'll be in touch within 24 hours.\n\nLes Quis · +44 (0)7711 594854`;
+  return { subject, html, text };
+}

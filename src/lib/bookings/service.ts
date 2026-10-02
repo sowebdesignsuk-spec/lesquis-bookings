@@ -5,7 +5,7 @@
  * (SELECT … FOR UPDATE). Two staff members acting on the same week are therefore
  * processed one after the other, and the capacity check always sees the latest data.
  */
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { type Database, schema } from "@/db";
 import { type Allocation, type BookingType, type CapacitySettings, checkFit, type Violation } from "@/lib/capacity/engine";
 import { type BookingStatus, effectiveStatus, holdExpiry, usesCapacity } from "@/lib/capacity/status";
@@ -100,6 +100,45 @@ export async function weekAllocations(exec: Exec, arrivalDate: string, now: Date
   return rows
     .filter((r) => usesCapacity({ status: r.status, holdExpiresAt: r.holdExpiresAt }, now))
     .map((r) => ({ id: r.id, type: r.type, anglers: r.anglers }));
+}
+
+/** Active allocations for every week in a date range, in one query (used by the website widget). */
+export async function allocationsByWeek(
+  exec: Exec,
+  fromDate: string,
+  toDate: string,
+  now: Date = new Date(),
+): Promise<Map<string, Allocation[]>> {
+  const rows = await exec
+    .select({
+      id: schema.bookings.id,
+      arrivalDate: schema.bookings.arrivalDate,
+      type: schema.bookings.bookingType,
+      status: schema.bookings.status,
+      holdExpiresAt: schema.bookings.holdExpiresAt,
+      anglers: sql<number>`count(${schema.passengers.id})::int`,
+    })
+    .from(schema.bookings)
+    .leftJoin(
+      schema.passengers,
+      and(eq(schema.passengers.bookingId, schema.bookings.id), eq(schema.passengers.role, "angler")),
+    )
+    .where(
+      and(
+        gte(schema.bookings.arrivalDate, fromDate),
+        lte(schema.bookings.arrivalDate, toDate),
+        inArray(schema.bookings.status, ["provisional", "confirmed", "paid_in_full", "completed"]),
+      ),
+    )
+    .groupBy(schema.bookings.id);
+  const map = new Map<string, Allocation[]>();
+  for (const r of rows) {
+    if (!usesCapacity({ status: r.status, holdExpiresAt: r.holdExpiresAt }, now)) continue;
+    const list = map.get(r.arrivalDate) ?? [];
+    list.push({ id: r.id, type: r.type, anglers: r.anglers });
+    map.set(r.arrivalDate, list);
+  }
+  return map;
 }
 
 async function logActivity(
