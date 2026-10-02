@@ -1,20 +1,30 @@
 /**
  * Database client.
- * Uses the Neon WebSocket driver so we get real transactions with row locks
- * (needed by the capacity check). DATABASE_URL is added automatically by the
- * Neon integration in Vercel; locally it comes from `.env.local` (`vercel env pull`).
+ * - On Vercel / Neon: the Neon WebSocket driver, which supports real transactions with
+ *   row locks (needed by the capacity check). DATABASE_URL is added by the Neon integration.
+ * - Local development and tests: a plain Postgres on localhost via node-postgres.
  */
-import { Pool } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-serverless";
+import { Pool as NeonPool } from "@neondatabase/serverless";
+import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
+import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
+import { Pool as PgPool } from "pg";
 import * as schema from "./schema";
 
-let _db: ReturnType<typeof drizzle<typeof schema>> | undefined;
+export type Database = ReturnType<typeof drizzleNeon<typeof schema>>;
 
-export function db() {
+let _db: Database | undefined;
+
+export function isLocalDatabase(url: string): boolean {
+  return /@(localhost|127\.0\.0\.1)(:\d+)?\//.test(url);
+}
+
+export function db(): Database {
   if (!_db) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is not set. Run `vercel env pull .env.local`.");
-    _db = drizzle(new Pool({ connectionString: url }), { schema });
+    _db = isLocalDatabase(url)
+      ? (drizzlePg(new PgPool({ connectionString: url }), { schema }) as unknown as Database)
+      : drizzleNeon(new NeonPool({ connectionString: url }), { schema });
   }
   return _db;
 }

@@ -1,0 +1,53 @@
+import "server-only";
+
+/**
+ * Email sending via Resend's HTTP API (no SDK needed).
+ * - RESEND_API_KEY is added by the Resend integration in Vercel.
+ * - EMAIL_FROM defaults to Resend's test sender until lesquis.com is verified.
+ * - In local development without a key, the email is printed to the console.
+ */
+export interface OutgoingEmail {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+}
+
+export interface SendResult {
+  ok: boolean;
+  id?: string;
+  error?: string;
+}
+
+const DEFAULT_FROM = "Les Quis Bookings <onboarding@resend.dev>";
+
+export async function sendEmail(email: OutgoingEmail): Promise<SendResult> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) {
+    if (process.env.NODE_ENV !== "production") {
+      console.info(`\n[email:dev] To: ${email.to}\nSubject: ${email.subject}\n\n${email.text}\n`);
+      return { ok: true, id: "dev-console" };
+    }
+    return { ok: false, error: "Email is not configured (RESEND_API_KEY missing)." };
+  }
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: process.env.EMAIL_FROM || DEFAULT_FROM,
+      to: [email.to],
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+    }),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    console.error("[email] Resend error", res.status, body);
+    return { ok: false, error: `Email provider returned ${res.status}` };
+  }
+  const data = (await res.json()) as { id?: string };
+  return { ok: true, id: data.id };
+}

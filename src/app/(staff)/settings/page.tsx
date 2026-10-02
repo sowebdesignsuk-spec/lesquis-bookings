@@ -1,0 +1,30 @@
+import Link from "next/link";
+import { requireUser } from "@/lib/auth/session";
+import { Card, PageHeader } from "@/components/ui";
+
+export default async function SettingsPage() {
+  await requireUser(["admin"]);
+  const sections = [
+    {
+      href: "/settings/seasons",
+      title: "Seasons & weeks",
+      text: "Open and close Saturdays, set each week's package, lake capacity, deposits, hold length and prices.",
+    },
+    { href: "/settings/staff", title: "Staff", text: "Add staff, choose their role, or remove access." },
+  ];
+  return (
+    <>
+      <PageHeader title="Settings" intro="Only administrators can see this area." />
+      <div className="grid gap-4 md:grid-cols-2">
+        {sections.map((s) => (
+          <Link key={s.href} href={s.href} className="group">
+            <Card className="h-full transition group-hover:border-brand">
+              <h2 className="text-lg text-brand">{s.title}</h2>
+              <p className="mt-1 text-sm text-muted">{s.text}</p>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </>
+  );
+}
