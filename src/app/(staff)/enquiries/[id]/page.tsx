@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth/session";
 import { createBookingAction } from "@/lib/bookings/actions";
 import {
   addEnquiryNoteAction,
+  saveEnquiryPartyAction,
   claimEnquiryAction,
   releaseEnquiryAction,
   updateEnquiryAction,
@@ -12,6 +13,7 @@ import {
 import { BOOKING_TYPE_LABELS, dateLong, dateTime, ENQUIRY_STATUS_LABELS, LAKE_PREFERENCE_LABELS } from "@/lib/format";
 import { PACKAGE_LABELS } from "@/lib/pricing/season";
 import { type Attribution, sourceLabel } from "@/lib/tracking/meta";
+import { enquiryParty } from "@/lib/enquiries/service";
 import { getEnquiry, staffWeekCheck } from "@/lib/queries";
 import { upcomingWeeks } from "@/lib/weeks";
 import { ActionForm } from "@/components/action-form";
@@ -34,6 +36,7 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
   const mine = e.assignedToUserId === user.id;
   const defaultType = e.lakePreference === "no_preference" ? "draw" : e.lakePreference;
   const done = e.status === "converted" || e.status === "closed";
+  const party = enquiryParty(e);
 
   return (
     <>
@@ -44,7 +47,20 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
             <Link href="/enquiries" className="text-brand underline">Enquiries</Link> · received {dateTime(e.createdAt)} via {e.source === "returning" ? "rebooking link (returning customer)" : e.source}
           </>
         }
-        actions={<EnquiryStatusBadge status={e.status} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <EnquiryStatusBadge status={e.status} />
+            {!booking && !done && (
+              <button
+                type="submit"
+                form="create-booking-form"
+                className="rounded-[var(--radius-pill)] bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
+              >
+                Create provisional booking
+              </button>
+            )}
+          </div>
+        }
       />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
@@ -193,7 +209,7 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
               </p>
             </Card>
           ) : !done ? (
-            <Card>
+            <Card id="create-booking" className="scroll-mt-6">
               <h2 className="text-lg">Create provisional booking</h2>
               <p className="mt-1 text-sm text-muted">
                 Holds the places for the season&apos;s hold period while the customer pays the deposit. Availability is checked
@@ -201,7 +217,8 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
               </p>
               <div className="mt-4">
                 <ActionForm
-                  key={`${e.anglers}-${e.nonAnglers}-${e.arrivalDate}-${e.lakePreference}-${e.email}`}
+                  id="create-booking-form"
+                  key={`${e.arrivalDate}-${e.lakePreference}-${e.firstName}-${e.lastName}-${e.email}-${e.phone}`}
                   action={createBookingAction}
                   submitLabel="Create provisional booking"
                 >
@@ -248,13 +265,15 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
                     </label>
                   </div>
                   <PartyEditor
+                    key={`${e.anglers}-${e.nonAnglers}`}
                     leadName={`${e.firstName} ${e.lastName}`}
-                    initialAnglers={[`${e.firstName} ${e.lastName}`, ...Array(Math.max(0, e.anglers - 1)).fill(null)]}
-                    initialNonAnglers={Array(e.nonAnglers).fill(null)}
+                    initialAnglers={party.anglers}
+                    initialNonAnglers={party.nonAnglers}
+                    onSave={saveEnquiryPartyAction.bind(null, e.id)}
                   />
                   <p className="-mt-1 text-xs text-muted">
-                    Names and extra people added here are saved when you create the booking. To change the enquiry itself
-                    (and the availability check above), use <strong>Edit details</strong> in the Request box.
+                    Names are saved to this enquiry as you go, so you can take them down now and create the booking later.
+                    Blank names show as TBC.
                   </p>
                   <details className="rounded-xl bg-canvas p-3 text-sm">
                     <summary className="cursor-pointer font-semibold">Price adjustment (optional)</summary>

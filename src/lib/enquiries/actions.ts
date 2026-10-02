@@ -12,6 +12,7 @@ import {
   createEnquiry,
   EnquiryError,
   releaseEnquiry,
+  saveEnquiryParty,
   updateEnquiry,
   updateEnquiryStatus,
 } from "./service";
@@ -127,6 +128,23 @@ export async function updateEnquiryAction(_prev: ActionState, fd: FormData): Pro
     revalidatePath(`/enquiries/${enquiryId}`);
     revalidatePath("/enquiries");
     return { ok: true, message: r.changed ? "Saved. Availability below is updated." : "No changes to save." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Called from the party list on an enquiry (not a form submit): saves names as staff go. */
+export async function saveEnquiryPartyAction(
+  enquiryId: string,
+  anglers: Array<string | null>,
+  nonAnglers: Array<string | null>,
+): Promise<ActionState> {
+  const user = await requireUser([...STAFF]);
+  if (!z.uuid().safeParse(enquiryId).success) return { ok: false, message: "Enquiry not found." };
+  try {
+    const r = await saveEnquiryParty(db(), enquiryId, { anglers, nonAnglers }, { id: user.id, label: user.email });
+    if (r.countsChanged) revalidatePath(`/enquiries/${enquiryId}`);
+    return { ok: true, message: "Saved" };
   } catch (e) {
     return fail(e);
   }

@@ -160,7 +160,13 @@ export async function updateEnquiry(db: Database, enquiryId: string, input: Enqu
     if (before !== v) changes[k] = { from: before, to: v };
   }
   if (!Object.keys(changes).length) return { changed: 0 };
-  await db.update(schema.enquiries).set({ ...next, packageType }).where(eq(schema.enquiries.id, enquiryId));
+  // Keep any names already taken down in step with the new counts.
+  const saved = current.partyNames as PartyNames | null;
+  const fit = (list: Array<string | null>, n: number) => [...list.slice(0, n), ...Array(Math.max(0, n - list.length)).fill(null)];
+  const partyNames = saved
+    ? { anglers: fit(saved.anglers ?? [], next.anglers), nonAnglers: fit(saved.nonAnglers ?? [], next.nonAnglers) }
+    : null;
+  await db.update(schema.enquiries).set({ ...next, packageType, partyNames }).where(eq(schema.enquiries.id, enquiryId));
   await db.insert(schema.activity).values({
     action: "enquiry.updated",
     enquiryId,
@@ -169,4 +175,45 @@ export async function updateEnquiry(db: Database, enquiryId: string, input: Enqu
     actorLabel: actor.label,
   });
   return { changed: Object.keys(changes).length };
+}
+
+export interface PartyNames {
+  anglers: Array<string | null>;
+  nonAnglers: Array<string | null>;
+}
+
+const cleanNames = (list: Array<string | null | undefined>) => list.map((n) => (n ?? "").trim().slice(0, 120) || null);
+
+/**
+ * Save the party taken down on an enquiry (before a booking exists). The angler and
+ * non-angler counts follow the list, so the availability check stays right.
+ */
+export async function saveEnquiryParty(db: Database, enquiryId: string, party: PartyNames, actor: Actor) {
+  const anglers = cleanNames(party.anglers);
+  const nonAnglers = cleanNames(party.nonAnglers);
+  if (anglers.length < 1) throw new EnquiryError("At least one angler is needed.");
+  if (anglers.length > 30 || nonAnglers.length > 20) throw new EnquiryError("That's more people than one booking can take.");
+  const [current] = await db.select().from(schema.enquiries).where(eq(schema.enquiries.id, enquiryId));
+  if (!current) throw new EnquiryError("Enquiry not found.");
+  if (current.status === "converted") throw new EnquiryError("This enquiry has become a booking. Change the names on the booking instead.");
+  await db
+    .update(schema.enquiries)
+    .set({ partyNames: { anglers, nonAnglers }, anglers: anglers.length, nonAnglers: nonAnglers.length })
+    .where(eq(schema.enquiries.id, enquiryId));
+  const changes: Record<string, { from: unknown; to: unknown }> = {};
+  if (current.anglers !== anglers.length) changes.anglers = { from: current.anglers, to: anglers.length };
+  if (current.nonAnglers !== nonAnglers.length) changes.nonAnglers = { from: current.nonAnglers, to: nonAnglers.length };
+  if (Object.keys(changes).length)
+    await db.insert(schema.activity).values({ action: "enquiry.updated", enquiryId, details: { changes }, actorUserId: actor.id, actorLabel: actor.label });
+  return { anglers: anglers.length, nonAnglers: nonAnglers.length, countsChanged: Object.keys(changes).length > 0 };
+}
+
+/** The party to show on an enquiry: saved names, or the lead plus TBCs for the counts. */
+export function enquiryParty(e: { firstName: string; lastName: string; anglers: number; nonAnglers: number; partyNames: unknown }): PartyNames {
+  const saved = e.partyNames as PartyNames | null;
+  if (saved?.anglers?.length) return { anglers: saved.anglers, nonAnglers: saved.nonAnglers ?? [] };
+  return {
+    anglers: [`${e.firstName} ${e.lastName}`, ...Array(Math.max(0, e.anglers - 1)).fill(null)],
+    nonAnglers: Array(e.nonAnglers).fill(null),
+  };
 }

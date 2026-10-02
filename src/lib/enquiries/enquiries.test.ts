@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { afterAll, beforeEach, expect, it, describe } from "vitest";
 import { type Database, schema } from "@/db";
 import { freshDatabase, seedSeason, TEST_DATABASE_URL } from "@/test/db";
-import { createEnquiry, updateEnquiry } from "./service";
+import { createEnquiry, enquiryParty, saveEnquiryParty, updateEnquiry } from "./service";
 
 const run = TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -35,5 +35,19 @@ run("editing an enquiry (real Postgres)", () => {
     const { id } = await createEnquiry(db, { ...base, source: "phone" }, actor);
     await db.update(schema.enquiries).set({ status: "converted" }).where(eq(schema.enquiries.id, id));
     await expect(updateEnquiry(db, id, base, actor)).rejects.toThrow(/booking/);
+  });
+
+  it("saves names taken down on an enquiry; counts follow the list and Edit details keeps them in step", async () => {
+    const { id } = await createEnquiry(db, { ...base, source: "phone", arrivalDate: "2027-05-15" }, actor);
+    const r = await saveEnquiryParty(db, id, { anglers: ["Sam Carp", " Jo Tench ", ""], nonAnglers: ["Pat"] }, actor);
+    expect(r).toMatchObject({ anglers: 3, nonAnglers: 1, countsChanged: true });
+    let [e] = await db.select().from(schema.enquiries).where(eq(schema.enquiries.id, id));
+    expect(e).toMatchObject({ anglers: 3, nonAnglers: 1, partyNames: { anglers: ["Sam Carp", "Jo Tench", null], nonAnglers: ["Pat"] } });
+    expect(enquiryParty(e).anglers).toEqual(["Sam Carp", "Jo Tench", null]);
+
+    await updateEnquiry(db, id, { ...base, anglers: 2, nonAnglers: 2, arrivalDate: "2027-05-15" }, actor);
+    [e] = await db.select().from(schema.enquiries).where(eq(schema.enquiries.id, id));
+    expect(e.partyNames).toEqual({ anglers: ["Sam Carp", "Jo Tench"], nonAnglers: ["Pat", null] });
+    await expect(saveEnquiryParty(db, id, { anglers: [], nonAnglers: [] }, actor)).rejects.toThrow(/At least one/);
   });
 });

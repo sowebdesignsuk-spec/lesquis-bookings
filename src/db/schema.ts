@@ -195,6 +195,8 @@ export const enquiries = pgTable(
     waitlistRequested: boolean("waitlist_requested").notNull().default(false),
     /** Where the visitor came from: fbclid, UTM tags, Meta browser ids, landing page. */
     attribution: jsonb("attribution"),
+    /** Names staff have taken down before the booking exists: { anglers: [...], nonAnglers: [...] }, null = TBC. */
+    partyNames: jsonb("party_names"),
     /** A returning customer asked to rebook from this earlier booking. */
     rebookOfBookingId: uuid("rebook_of_booking_id"),
     assignedToUserId: uuid("assigned_to_user_id").references(() => users.id),

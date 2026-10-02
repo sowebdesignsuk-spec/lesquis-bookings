@@ -50,6 +50,13 @@
       "when": 1790943586096,
       "tag": "0006_elf_shared",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1790945279740,
+      "tag": "0007_enquiry_party_names",
+      "breakpoints": true
     }
   ]
 }

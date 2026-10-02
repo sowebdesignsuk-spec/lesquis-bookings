@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, type ReactNode, startTransition, useActionState } from "react";
+import { type FormEvent, type ReactNode, startTransition, useActionState, useEffect, useRef } from "react";
 import type { ActionState } from "@/lib/action-state";
 import { Button, cx } from "./ui";
 
@@ -18,6 +18,7 @@ export function ActionForm({
   className,
   inline = false,
   variant,
+  id,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   children: ReactNode;
@@ -25,8 +26,15 @@ export function ActionForm({
   className?: string;
   inline?: boolean;
   variant?: "primary" | "secondary" | "danger";
+  /** Lets a submit button elsewhere on the page use this form (`<button form={id}>`). */
+  id?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
+  const statusRef = useRef<HTMLSpanElement>(null);
+  // If the form was sent from a button elsewhere on the page, bring any problem into view.
+  useEffect(() => {
+    if (state.message && !state.ok) statusRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [state]);
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -35,14 +43,14 @@ export function ActionForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className={cx(inline ? "flex flex-wrap items-center gap-2" : "space-y-4", className)}>
+    <form id={id} onSubmit={onSubmit} className={cx(inline ? "flex flex-wrap items-center gap-2" : "space-y-4", className)}>
       {children}
       <div className={cx("flex items-center gap-3", !inline && "pt-1")}>
         <Button type="submit" disabled={pending} variant={variant ?? (inline ? "secondary" : "primary")}>
           {pending ? "Saving…" : submitLabel}
         </Button>
         {state.message && !pending && (
-          <span role="status" className={cx("text-sm", state.ok ? "text-ok" : "text-accent")}>
+          <span ref={statusRef} role="status" className={cx("text-sm", state.ok ? "text-ok" : "text-accent")}>
             {state.message}
           </span>
         )}
