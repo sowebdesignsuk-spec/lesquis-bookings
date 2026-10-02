@@ -7,6 +7,8 @@ import {
   extendHoldAction,
   recordPaymentAction,
   refundAction,
+  confirmTransferAction,
+  dismissTransferAction,
   inviteToPortalAction,
   resolveRequestAction,
   sendConfirmationAction,
@@ -35,7 +37,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const data = await getBooking(id);
   if (!data) notFound();
-  const { booking: b, customer: c, status, passengers, payments, activity, paidPence, enquiry, otherBookings, customerRequests } = data;
+  const { booking: b, customer: c, status, passengers, payments, activity, paidPence, enquiry, otherBookings, customerRequests, pendingTransfers } = data;
 
   const anglers = passengers.filter((p) => p.role === "angler");
   const nonAnglers = passengers.filter((p) => p.role === "non_angler");
@@ -85,6 +87,34 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
+          {canEdit &&
+            pendingTransfers.map((t) => (
+              <Card key={t.id} className="border-2 border-warn/60">
+                <h2 className="text-lg">Bank transfer to check</h2>
+                <p className="mt-1 text-sm">
+                  {c.firstName} says they sent <strong>{money(t.transferReportedPence ?? 0)}</strong>
+                  {t.transferReportedAt && <> on {dateTime(t.transferReportedAt)}</>} with the reference{" "}
+                  <strong className="font-mono">{b.reference}</strong>. Check your bank account, then confirm.
+                </p>
+                <div className="mt-4 flex flex-wrap items-end gap-3">
+                  <ActionForm action={confirmTransferAction} submitLabel="Confirm received" inline variant="primary">
+                    <input type="hidden" name="requestId" value={t.id} />
+                    <label className="text-sm">
+                      <span className="mb-1 block font-semibold">Amount arrived (£)</span>
+                      <Input name="amount" inputMode="decimal" defaultValue={((t.transferReportedPence ?? 0) / 100).toString()} className="w-32!" />
+                    </label>
+                    <label className="text-sm">
+                      <span className="mb-1 block font-semibold">Date</span>
+                      <Input type="date" name="paidOn" defaultValue={today} className="w-auto!" />
+                    </label>
+                  </ActionForm>
+                  <ActionForm action={dismissTransferAction} submitLabel="Not received" inline>
+                    <input type="hidden" name="requestId" value={t.id} />
+                  </ActionForm>
+                </div>
+              </Card>
+            ))}
+
           {/* Money & hold */}
           <Card>
             <div className="grid gap-4 sm:grid-cols-4">
@@ -305,10 +335,10 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
 
           {canEdit && !closed && status !== "expired" && (
             <Card>
-              <h2 className="text-lg">Card payment link & emails</h2>
+              <h2 className="text-lg">Payment link & emails</h2>
               <p className="mt-1 text-sm text-muted">
-                The link opens a secure Stripe card payment for whatever is owed at that moment, so it never goes out of date.
-                {cardMode === "off" && " Stripe isn't connected yet — the link will ask the customer to pay by bank transfer."}
+                The link shows your bank details and the booking reference to quote, lets the customer choose the deposit or the
+                full amount, and offers card payment where it&apos;s switched on. It always shows what&apos;s owed at that moment.
                 {cardMode === "test" && " Stripe is in test mode — no real money is taken."}
               </p>
               {outstanding > 0 && (

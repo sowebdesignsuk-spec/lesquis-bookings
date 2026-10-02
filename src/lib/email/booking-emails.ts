@@ -70,7 +70,12 @@ export async function sendPaymentRequest(
   const link = `${appUrl()}/pay/${token}`;
   if (!options.email) return { sent: false, link, owedPence };
   const { booking: b, customer: c } = await loadBooking(db, bookingId);
+  const { getPaymentSettings, cardAllowed } = await import("@/lib/payments/settings");
+  const { getStripe } = await import("@/lib/payments/stripe");
+  const settings = await getPaymentSettings(db);
   const mail = paymentRequestEmail({
+    bank: settings.bank,
+    cardOffered: cardAllowed(settings.cardMode, kind === "deposit" ? "deposit" : "full", !!getStripe()),
     firstName: c.firstName,
     kind,
     reference: b.reference,

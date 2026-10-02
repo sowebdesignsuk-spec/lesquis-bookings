@@ -10,6 +10,11 @@ export default async function SettingsPage() {
       title: "Seasons & weeks",
       text: "Open and close Saturdays, set each week's package, lake capacity, deposits, hold length and prices.",
     },
+    {
+      href: "/settings/payments",
+      title: "Payments",
+      text: "Your bank details for transfers, and whether customers can pay deposits or balances by card.",
+    },
     { href: "/settings/staff", title: "Staff", text: "Add staff, choose their role, or remove access." },
     {
       href: "/settings/trip-info",

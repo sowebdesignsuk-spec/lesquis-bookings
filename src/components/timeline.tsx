@@ -20,6 +20,8 @@ const ACTION_LABELS: Record<string, string> = {
   "payment.link_created": "Payment link created",
   "payment.refunded": "Refund",
   "email.sent": "Email sent",
+  "payment.transfer_reported": "Customer says they've sent a bank transfer",
+  "payment.transfer_not_received": "Bank transfer not found — flag cleared",
   "customer.names_updated": "Customer updated party names",
   "customer.request": "Customer request",
   "customer.request_done": "Customer request marked done",
@@ -43,6 +45,8 @@ function summary(action: string, d: Record<string, unknown> | null): string | nu
       return `+${d.hours}h`;
     case "payment.refunded":
       return `${money(d.amountPence)} by ${String(d.method).replace("_", " ")}${d.reference ? ` · ${d.reference}` : ""}`;
+    case "payment.transfer_reported":
+      return `${money(d.amountPence)} (${d.choice === "full" ? "full amount" : "deposit"})`;
     case "payment.link_created":
       return `${String(d.kind)} · ${money(d.owedPence)} owed`;
     case "email.sent":

@@ -312,6 +312,9 @@ export const paymentRequests = pgTable(
     status: paymentRequestStatus("status").notNull().default("open"),
     createdByUserId: uuid("created_by_user_id").references(() => users.id),
     lastCheckoutSessionId: text("last_checkout_session_id"),
+    /** Customer clicked "I've sent the bank transfer" — waiting for staff to check the bank. */
+    transferReportedAt: timestamp("transfer_reported_at", { withTimezone: true }),
+    transferReportedPence: integer("transfer_reported_pence"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -395,6 +398,14 @@ export const customerRequests = pgTable(
 export const contentBlocks = pgTable("content_blocks", {
   key: text("key").primaryKey(),
   body: text("body").notNull(),
+  updatedByUserId: uuid("updated_by_user_id").references(() => users.id),
+  updatedAt: updatedAt(),
+});
+
+/** Small key/value settings edited by admins (bank details, card payment options). */
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
   updatedByUserId: uuid("updated_by_user_id").references(() => users.id),
   updatedAt: updatedAt(),
 });

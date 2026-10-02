@@ -274,3 +274,38 @@ export async function resolveRequestAction(_prev: ActionState, fd: FormData): Pr
     return fail(e);
   }
 }
+
+/* ---------- Bank transfers ---------- */
+
+export async function confirmTransferAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser([...BOOKING_ROLES]);
+  const amountPence = poundsToPence(String(fd.get("amount") ?? ""));
+  if (!amountPence) return { ok: false, message: "Enter the amount that arrived, in pounds." };
+  const paidOn = String(fd.get("paidOn") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) return { ok: false, message: "Choose the date it arrived." };
+  try {
+    const { confirmBankTransfer } = await import("@/lib/payments/service");
+    const r = await confirmBankTransfer(db(), String(fd.get("requestId")), amountPence, paidOn, actorOf(user));
+    const { sendPaymentReceipt } = await import("@/lib/email/booking-emails");
+    const mail = await sendPaymentReceipt(db(), r.bookingId, amountPence, actorOf(user)).catch(() => ({ sent: false }));
+    revalidatePath(`/bookings/${r.bookingId}`);
+    revalidatePath("/");
+    if (r.needsReview) return { ok: false, message: "Recorded, but the hold had expired and the places have gone. This booking needs review." };
+    return { ok: true, message: `Payment recorded${mail.sent ? " and receipt emailed" : ""}.` };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function dismissTransferAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireUser([...BOOKING_ROLES]);
+  try {
+    const { dismissBankTransfer } = await import("@/lib/payments/service");
+    const bookingId = await dismissBankTransfer(db(), String(fd.get("requestId")), actorOf(user));
+    revalidatePath(`/bookings/${bookingId}`);
+    revalidatePath("/");
+    return { ok: true, message: "Cleared. Contact the customer if the money doesn't arrive." };
+  } catch (e) {
+    return fail(e);
+  }
+}

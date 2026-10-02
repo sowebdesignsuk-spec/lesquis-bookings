@@ -71,6 +71,16 @@ const rows = (pairs: Array<[string, string]>) =>
 
 const signOff = `<p style="line-height:1.6;margin-top:20px">Tight lines,<br>The Les Quis team · <a href="tel:+447711594854" style="color:${BLUE}">+44 (0)7711 594854</a></p>`;
 
+export interface EmailBankDetails {
+  accountName: string;
+  bankName: string;
+  sortCode: string;
+  accountNumber: string;
+  iban: string | null;
+  bic: string | null;
+  note: string | null;
+}
+
 export function paymentRequestEmail(i: {
   firstName: string;
   kind: "deposit" | "balance";
@@ -80,29 +90,53 @@ export function paymentRequestEmail(i: {
   link: string;
   holdEnds?: string | null;
   balanceDue?: string | null;
+  bank?: EmailBankDetails | null;
+  cardOffered?: boolean;
 }) {
   const isDeposit = i.kind === "deposit";
   const subject = isDeposit ? `Your Les Quis deposit — booking ${i.reference}` : `Your Les Quis balance — booking ${i.reference}`;
   const intro = isDeposit
     ? `Great news — we're holding places for your party for the week arriving <strong>${escape(i.arrival)}</strong>. To secure them, please pay the deposit${
         i.holdEnds ? ` by <strong>${escape(i.holdEnds)}</strong>, when the hold ends` : ""
-      }.`
-    : `Your holiday arriving <strong>${escape(i.arrival)}</strong> is getting close. Here's the link to pay the balance${
-        i.balanceDue ? `, due by <strong>${escape(i.balanceDue)}</strong>` : ""
+      }. You're welcome to pay the full amount instead if you prefer.`
+    : `Your holiday arriving <strong>${escape(i.arrival)}</strong> is getting close. Please pay the balance${
+        i.balanceDue ? ` by <strong>${escape(i.balanceDue)}</strong>` : ""
       }.`;
+  const bankBlock = i.bank
+    ? `<p style="line-height:1.6;margin:18px 0 4px"><strong>Pay by bank transfer</strong></p>
+${rows([
+  ["Account name", i.bank.accountName],
+  ["Bank", i.bank.bankName],
+  ["Sort code", i.bank.sortCode],
+  ["Account number", i.bank.accountNumber],
+  ...(i.bank.iban ? ([["IBAN", i.bank.iban]] as Array<[string, string]>) : []),
+  ...(i.bank.bic ? ([["BIC / SWIFT", i.bank.bic]] as Array<[string, string]>) : []),
+  ["Payment reference", i.reference],
+])}
+<p style="line-height:1.6;background:#e8f4fb;border-radius:12px;padding:12px 14px;font-size:14px"><strong>Please use ${escape(i.reference)} as the payment reference</strong>, exactly as shown with no other words — it's how we match your payment to your booking.${
+        i.bank.note ? ` ${escape(i.bank.note)}` : ""
+      } Once you've paid, use the button below to let us know.</p>`
+    : "";
+  const buttonLabel = i.bank && i.cardOffered ? "Pay online — bank transfer or card" : i.bank ? "Tell us you've paid" : `Pay ${i.owed} by card`;
   const html = layout(
     `Hi ${i.firstName}`,
     `<p style="line-height:1.6">${intro}</p>
-${rows([["Booking", i.reference], ["Amount", i.owed]])}
-${button(i.link, `Pay ${i.owed} by card`)}
-<p style="line-height:1.6;font-size:13px;color:#6b7280">Secure payment by Stripe. You can also pay by bank transfer — just reply to this email and we'll send the details.</p>
+${rows([["Booking", i.reference], [isDeposit ? "Deposit" : "Balance", i.owed]])}
+${bankBlock}
+${button(i.link, buttonLabel)}
+${i.cardOffered && i.bank ? `<p style="line-height:1.6;font-size:13px;color:#6b7280">Card payments are taken securely by Stripe.</p>` : ""}
 ${signOff}`,
   );
+  const bankText = i.bank
+    ? `\n\nPay by bank transfer:\nAccount name: ${i.bank.accountName}\nBank: ${i.bank.bankName}\nSort code: ${i.bank.sortCode}\nAccount number: ${i.bank.accountNumber}${
+        i.bank.iban ? `\nIBAN: ${i.bank.iban}` : ""
+      }${i.bank.bic ? `\nBIC: ${i.bank.bic}` : ""}\nPayment reference: ${i.reference}\n\nPlease use ${i.reference} as the payment reference, exactly as shown.`
+    : "";
   const text = `Hi ${i.firstName},\n\n${
     isDeposit
       ? `We're holding places for your party for the week arriving ${i.arrival}. To secure them, please pay the ${i.owed} deposit${i.holdEnds ? ` by ${i.holdEnds}` : ""}.`
-      : `Here's the link to pay the ${i.owed} balance for your holiday arriving ${i.arrival}${i.balanceDue ? ` (due by ${i.balanceDue})` : ""}.`
-  }\n\nBooking: ${i.reference}\nPay by card: ${i.link}\n\nYou can also pay by bank transfer — reply and we'll send the details.\n\nThe Les Quis team · +44 (0)7711 594854`;
+      : `Please pay the ${i.owed} balance for your holiday arriving ${i.arrival}${i.balanceDue ? ` by ${i.balanceDue}` : ""}.`
+  }\n\nBooking: ${i.reference}${bankText}\n\nPay online / tell us you've paid: ${i.link}\n\nThe Les Quis team · +44 (0)7711 594854`;
   return { subject, html, text };
 }
 

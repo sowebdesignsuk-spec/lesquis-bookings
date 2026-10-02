@@ -6,18 +6,21 @@
  * created for the amount owed at that moment. Stripe tells us about the payment via a
  * signed webhook; we record it exactly once and the booking moves on automatically.
  */
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type Stripe from "stripe";
 import { type Database, schema } from "@/db";
 import { generateToken, hashToken } from "@/lib/auth/tokens";
 import {
   type Actor,
   BookingError,
+  extendHold,
   getBookingForUpdate,
   paymentTotals,
   type PaymentRecordResult,
+  recordOfflinePayment,
   recordPaymentInTx,
 } from "@/lib/bookings/service";
+import { cardAllowed, type CardMode, type PayChoice } from "./settings";
 import { effectiveStatus } from "@/lib/capacity/status";
 
 export type RequestKind = "deposit" | "balance";
@@ -68,7 +71,16 @@ export interface PayPageData {
   state: "payable" | "paid" | "closed";
   requestId: string;
   kind: RequestKind;
+  /** Owed for this link's purpose (deposit link → deposit; balance link → everything). */
   owedPence: number;
+  /** Deposit still owed (0 once paid). */
+  depositOwedPence: number;
+  /** Everything still owed. */
+  fullOwedPence: number;
+  /** Amounts the customer can choose to pay with this link. */
+  choices: Array<{ choice: PayChoice; amountPence: number }>;
+  transferReportedAt: Date | null;
+  transferReportedPence: number | null;
   reference: string;
   arrivalDate: string;
   firstName: string;
@@ -89,21 +101,40 @@ export async function loadPaymentRequest(db: Database, token: string, now: Date 
   const kind = row.req.kind as RequestKind;
   const { paidPence } = await paymentTotals(db, row.booking.id);
   const owed = owedFor(kind, row.booking, paidPence);
+  const depositOwed = owedFor("deposit", row.booking, paidPence);
+  const fullOwed = owedFor("balance", row.booking, paidPence);
   const status = effectiveStatus(row.booking, now);
   let state: PayPageData["state"] = "payable";
   if (owed <= 0 || row.req.status === "paid") state = "paid";
   else if (row.req.status === "cancelled" || status === "cancelled" || status === "expired") state = "closed";
+
+  const choices: PayPageData["choices"] = [];
+  if (kind === "deposit" && depositOwed > 0) choices.push({ choice: "deposit", amountPence: depositOwed });
+  if (fullOwed > 0 && fullOwed !== depositOwed) choices.push({ choice: "full", amountPence: fullOwed });
+  if (!choices.length && fullOwed > 0) choices.push({ choice: "full", amountPence: fullOwed });
+
   return {
     state,
     requestId: row.req.id,
     kind,
     owedPence: owed,
+    depositOwedPence: depositOwed,
+    fullOwedPence: fullOwed,
+    choices,
+    transferReportedAt: row.req.transferReportedAt,
+    transferReportedPence: row.req.transferReportedPence,
     reference: row.booking.reference,
     arrivalDate: row.booking.arrivalDate,
     firstName: row.customer.firstName,
     email: row.customer.email,
     bookingId: row.booking.id,
   };
+}
+
+function amountFor(data: PayPageData, choice: PayChoice): number {
+  const c = data.choices.find((x) => x.choice === choice);
+  if (!c) throw new BookingError("That payment option isn't available on this link.");
+  return c.amountPence;
 }
 
 /** Minimal Stripe surface we use — lets tests pass a fake. */
@@ -116,41 +147,48 @@ export async function startCheckout(
   stripe: CheckoutCreator,
   token: string,
   baseUrl: string,
+  choice: PayChoice = "deposit",
+  cardMode: CardMode = "all",
   now: Date = new Date(),
 ): Promise<string> {
   const data = await loadPaymentRequest(db, token, now);
   if (!data) throw new BookingError("This payment link isn't valid.");
   if (data.state === "paid") throw new BookingError("This has already been paid. Thank you!");
   if (data.state === "closed") throw new BookingError("This payment link is no longer active. Please contact Les Quis.");
+  if (!data.choices.some((c) => c.choice === choice)) choice = data.choices[0]?.choice ?? "full";
+  if (!cardAllowed(cardMode, choice, true))
+    throw new BookingError("Card payment isn't available for this amount. Please pay by bank transfer.");
+  const amount = amountFor(data, choice);
+  const kind: RequestKind = choice === "deposit" ? "deposit" : "balance";
 
-  const label = data.kind === "deposit" ? "Deposit" : "Balance";
+  const label = choice === "deposit" ? "Deposit" : data.depositOwedPence > 0 ? "Full payment" : "Balance";
   const session = await stripe.checkout.sessions
     .create({
-    mode: "payment",
-    customer_email: data.email,
-    client_reference_id: data.bookingId,
-    line_items: [
-      {
-        quantity: 1,
-        price_data: {
-          currency: "gbp",
-          unit_amount: data.owedPence,
-          product_data: {
-            name: `${label} — Les Quis fishing holiday ${data.reference}`,
-            description: `Arriving Saturday ${data.arrivalDate}`,
+      mode: "payment",
+      customer_email: data.email,
+      client_reference_id: data.bookingId,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "gbp",
+            unit_amount: amount,
+            product_data: {
+              name: `${label} — Les Quis fishing holiday ${data.reference}`,
+              description: `Arriving Saturday ${data.arrivalDate}`,
+            },
           },
         },
+      ],
+      metadata: { bookingId: data.bookingId, requestId: data.requestId, kind, reference: data.reference },
+      payment_intent_data: {
+        description: `${label} for Les Quis booking ${data.reference}`,
+        metadata: { bookingId: data.bookingId, requestId: data.requestId, kind, reference: data.reference },
       },
-    ],
-    metadata: { bookingId: data.bookingId, requestId: data.requestId, kind: data.kind, reference: data.reference },
-    payment_intent_data: {
-      description: `${label} for Les Quis booking ${data.reference}`,
-      metadata: { bookingId: data.bookingId, requestId: data.requestId, kind: data.kind, reference: data.reference },
-    },
-    expires_at: Math.floor(now.getTime() / 1000) + 60 * 60, // 1 hour to complete checkout
-    success_url: `${baseUrl}/pay/${encodeURIComponent(token)}?done=1`,
-    cancel_url: `${baseUrl}/pay/${encodeURIComponent(token)}`,
-  })
+      expires_at: Math.floor(now.getTime() / 1000) + 60 * 60, // 1 hour to complete checkout
+      success_url: `${baseUrl}/pay/${encodeURIComponent(token)}?done=1`,
+      cancel_url: `${baseUrl}/pay/${encodeURIComponent(token)}`,
+    })
     .catch((e: Error) => {
       console.error("[stripe] checkout create failed", e.message);
       throw new BookingError("We couldn't open the secure payment page just now. Please try again in a few minutes, or call us.");
@@ -161,6 +199,111 @@ export async function startCheckout(
     .where(eq(schema.paymentRequests.id, data.requestId));
   if (!session.url) throw new BookingError("Stripe didn't return a checkout page. Please try again.");
   return session.url;
+}
+
+/* ---------- Bank transfers ---------- */
+
+/** Hours a provisional hold is extended when the customer says they've sent a transfer. */
+export const TRANSFER_HOLD_EXTENSION_HOURS = 48;
+
+/**
+ * The customer says they've sent a bank transfer. We note the amount, extend a provisional
+ * hold once (so the places aren't lost while the money clears) and flag it for staff to check.
+ */
+export async function reportBankTransfer(db: Database, token: string, choice: PayChoice, now: Date = new Date()) {
+  const data = await loadPaymentRequest(db, token, now);
+  if (!data) throw new BookingError("This payment link isn't valid.");
+  if (data.state === "paid") throw new BookingError("This has already been paid. Thank you!");
+  if (data.state === "closed") throw new BookingError("This payment link is no longer active. Please contact Les Quis.");
+  const amount = amountFor(data, choice);
+  const firstReport = !data.transferReportedAt;
+  const actor: Actor = { id: null, label: `customer: ${data.email}` };
+
+  await db
+    .update(schema.paymentRequests)
+    .set({ transferReportedAt: now, transferReportedPence: amount })
+    .where(eq(schema.paymentRequests.id, data.requestId));
+  await db.insert(schema.activity).values({
+    action: "payment.transfer_reported",
+    bookingId: data.bookingId,
+    details: { amountPence: amount, choice },
+    actorLabel: actor.label,
+  });
+
+  let holdExtendedTo: Date | null = null;
+  if (firstReport) {
+    const [b] = await db.select().from(schema.bookings).where(eq(schema.bookings.id, data.bookingId));
+    if (b.status === "provisional") {
+      try {
+        holdExtendedTo = await extendHold(db, data.bookingId, TRANSFER_HOLD_EXTENSION_HOURS, actor, now);
+      } catch (e) {
+        console.warn("[transfer] hold not extended", (e as Error).message);
+      }
+    }
+  }
+  return { amountPence: amount, holdExtendedTo };
+}
+
+/** Bank transfers customers say they've sent, waiting for staff to check the bank. */
+export async function transfersToCheck(db: Database) {
+  return db
+    .select({ request: schema.paymentRequests, booking: schema.bookings, customer: schema.customers })
+    .from(schema.paymentRequests)
+    .innerJoin(schema.bookings, eq(schema.paymentRequests.bookingId, schema.bookings.id))
+    .innerJoin(schema.customers, eq(schema.bookings.customerId, schema.customers.id))
+    .where(and(eq(schema.paymentRequests.status, "open"), isNotNull(schema.paymentRequests.transferReportedAt)))
+    .orderBy(asc(schema.paymentRequests.transferReportedAt));
+}
+
+/** Staff have seen the money arrive: record it, update the booking and close the check. */
+export async function confirmBankTransfer(
+  db: Database,
+  requestId: string,
+  amountPence: number,
+  paidOn: string,
+  actor: Actor,
+  now: Date = new Date(),
+) {
+  const [req] = await db.select().from(schema.paymentRequests).where(eq(schema.paymentRequests.id, requestId));
+  if (!req) throw new BookingError("That transfer couldn't be found.");
+  const [b] = await db.select().from(schema.bookings).where(eq(schema.bookings.id, req.bookingId));
+  const { paidPence } = await paymentTotals(db, req.bookingId);
+  const kind = paidPence + amountPence >= b.quotedTotalPence || paidPence >= b.depositDuePence ? "balance" : "deposit";
+  const result = await recordOfflinePayment(
+    db,
+    req.bookingId,
+    { kind, method: "bank_transfer", amountPence, reference: `Bank transfer — ref ${b.reference}`, paidOn },
+    actor,
+    now,
+  );
+  const { paidPence: after } = await paymentTotals(db, req.bookingId);
+  const [fresh] = await db.select().from(schema.bookings).where(eq(schema.bookings.id, req.bookingId));
+  await db
+    .update(schema.paymentRequests)
+    .set({
+      transferReportedAt: null,
+      transferReportedPence: null,
+      ...(owedFor(req.kind as RequestKind, fresh, after) <= 0 ? { status: "paid" as const } : {}),
+    })
+    .where(eq(schema.paymentRequests.id, requestId));
+  return { bookingId: req.bookingId, ...result };
+}
+
+/** Staff couldn't find the transfer: clear the flag (the customer can report it again). */
+export async function dismissBankTransfer(db: Database, requestId: string, actor: Actor) {
+  const [req] = await db
+    .update(schema.paymentRequests)
+    .set({ transferReportedAt: null, transferReportedPence: null })
+    .where(eq(schema.paymentRequests.id, requestId))
+    .returning();
+  if (!req) throw new BookingError("That transfer couldn't be found.");
+  await db.insert(schema.activity).values({
+    action: "payment.transfer_not_received",
+    bookingId: req.bookingId,
+    actorUserId: actor.id,
+    actorLabel: actor.label,
+  });
+  return req.bookingId;
 }
 
 /* ---------- Webhook ---------- */

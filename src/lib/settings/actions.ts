@@ -266,3 +266,20 @@ export async function saveTripInfoAction(_prev: ActionState, formData: FormData)
   revalidatePath("/settings/trip-info");
   return { ok: true, message: "Saved. Customers see this straight away." };
 }
+
+/* ---------- Payments: bank details and card option ---------- */
+
+export async function savePaymentSettingsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await requireUser(["admin"]);
+  const { validateBankDetails, savePaymentSettings } = await import("@/lib/payments/settings");
+  const raw = Object.fromEntries(formData) as Record<string, string>;
+  const cardMode = raw.cardMode === "off" || raw.cardMode === "all" ? raw.cardMode : "deposits";
+  try {
+    const bank = validateBankDetails(raw);
+    await savePaymentSettings(db(), { bank, cardMode }, { id: user.id, label: user.email });
+  } catch (e) {
+    return fail((e as Error).message);
+  }
+  revalidatePath("/settings/payments");
+  return { ok: true, message: "Saved. Customers see these details on their payment page straight away." };
+}

@@ -58,13 +58,14 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-7">
         <Stat href="/enquiries?f=unassigned" label="New, unassigned" value={d.counts.newUnassigned} tone="alert" />
         <Stat href="/enquiries?f=mine" label="My enquiries" value={d.counts.mine} />
         <Stat href="/enquiries?f=open" label="Overdue follow-ups" value={d.counts.overdueFollowUps} tone="alert" />
         <Stat href="/bookings?status=provisional" label="Holds ending ≤12h" value={d.holds.length} tone="alert" />
         <Stat href="/bookings?status=confirmed" label="Balances due ≤14d" value={d.balances.length} tone="alert" />
         <Stat href="#requests" label="Customer requests" value={d.requests.length} tone="alert" />
+        <Stat href="#transfers" label="Transfers to check" value={d.transfers.length} tone="alert" />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -150,6 +151,30 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
                       {overdue ? "Overdue · " : "Due "}
                       {b.balanceDueOn && dateShort(b.balanceDueOn)}
                     </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card id="transfers">
+          <h2 className="text-lg">Bank transfers to check</h2>
+          <p className="text-xs text-muted">Customers who say they&apos;ve paid. Check the bank, then confirm on the booking.</p>
+          {d.transfers.length === 0 ? (
+            <div className="mt-3">
+              <EmptyState>Nothing waiting.</EmptyState>
+            </div>
+          ) : (
+            <ul className="mt-3 divide-y divide-line">
+              {d.transfers.map(({ request: r, booking: b, customer: c }) => (
+                <li key={r.id}>
+                  <Link href={`/bookings/${b.id}`} className="flex items-center justify-between gap-3 py-2.5 hover:text-brand">
+                    <span>
+                      <span className="font-mono font-semibold">{b.reference}</span> · {c.firstName} {c.lastName}
+                      <span className="block text-xs text-muted">{r.transferReportedAt ? relative(r.transferReportedAt, now) : ""}</span>
+                    </span>
+                    <strong className="tabular-nums">{money(r.transferReportedPence ?? 0)}</strong>
                   </Link>
                 </li>
               ))}

@@ -156,6 +156,16 @@ export async function getBooking(id: string) {
       .where(eq(schema.customerRequests.bookingId, id))
       .orderBy(desc(schema.customerRequests.createdAt)),
   ]);
+  const pendingTransfers = await db()
+    .select()
+    .from(schema.paymentRequests)
+    .where(
+      and(
+        eq(schema.paymentRequests.bookingId, id),
+        eq(schema.paymentRequests.status, "open"),
+        sql`${schema.paymentRequests.transferReportedAt} is not null`,
+      ),
+    );
   return {
     ...row,
     status: effectiveStatus(row.booking, new Date()),
@@ -166,6 +176,7 @@ export async function getBooking(id: string) {
     enquiry,
     otherBookings,
     customerRequests,
+    pendingTransfers,
   };
 }
 
@@ -261,6 +272,7 @@ export async function todayData(userId: string) {
   const in14 = new Date(now.getTime() + 14 * 86400_000).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 
   const { openCustomerRequests } = await import("@/lib/portal/service");
+  const { transfersToCheck } = await import("@/lib/payments/service");
   const [counts, newEnquiries, holds, balances, nextWeek, requests] = await Promise.all([
     enquiryCounts(userId),
     db()
@@ -295,6 +307,7 @@ export async function todayData(userId: string) {
       .limit(1),
     openCustomerRequests(db(), 10),
   ]);
+  const transfers = await transfersToCheck(db());
 
   return {
     counts,
@@ -303,6 +316,7 @@ export async function todayData(userId: string) {
     balances: balances.map((r) => ({ ...r, overdue: (r.booking.balanceDueOn ?? "") < today })),
     nextWeek: nextWeek[0]?.arrivalDate ?? null,
     requests,
+    transfers,
     today,
   };
 }
