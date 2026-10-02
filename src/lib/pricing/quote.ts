@@ -11,6 +11,8 @@ export interface PriceRow {
   anglerPence: number;
   /** Per angler on an Elf exclusive (2027: the higher Elf rate applies to exclusives only). */
   elfExclusiveAnglerPence: number;
+  /** Per angler with a guaranteed shared Elf swim (null = the Elf exclusive price). */
+  elfAnglerPence?: number | null;
   /** Per non-angler, excluding food. */
   nonAnglerPence: number;
   /** Food package per person where charged separately (null = included in the package). */
@@ -56,9 +58,14 @@ export function calculateQuote(price: PriceRow, input: QuoteInput, deposit: Depo
   if (!Number.isInteger(input.nonAnglers) || input.nonAnglers < 0) throw new Error("Invalid non-angler count");
 
   const lines: QuoteLine[] = [];
-  const anglerUnit = input.bookingType === "elf_exclusive" ? price.elfExclusiveAnglerPence : price.anglerPence;
+  const anglerUnit =
+    input.bookingType === "elf_exclusive"
+      ? price.elfExclusiveAnglerPence
+      : input.bookingType === "elf"
+        ? (price.elfAnglerPence ?? price.elfExclusiveAnglerPence)
+        : price.anglerPence;
   lines.push({
-    label: input.bookingType === "elf_exclusive" ? "Angler — Elf exclusive" : "Angler",
+    label: input.bookingType === "elf_exclusive" ? "Angler — Elf exclusive" : input.bookingType === "elf" ? "Angler — Elf" : "Angler",
     quantity: input.anglers,
     unitPence: anglerUnit,
     totalPence: anglerUnit * input.anglers,

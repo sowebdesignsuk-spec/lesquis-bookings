@@ -228,6 +228,9 @@ body {
   cursor: pointer;
   transition: border-color 0.12s, background-color 0.12s;
 }
+.lqw-lake.is-main {
+  grid-column: 1 / -1;
+}
 .lqw-lake:hover {
   border-color: var(--blue-line);
 }

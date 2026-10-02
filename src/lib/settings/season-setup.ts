@@ -33,6 +33,7 @@ export interface PriceSeed {
   packageType: PackageType;
   anglerPence: number;
   elfExclusiveAnglerPence: number;
+  elfAnglerPence?: number | null;
   nonAnglerPence: number;
   foodPackagePence: number | null;
 }

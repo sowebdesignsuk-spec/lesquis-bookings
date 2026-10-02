@@ -79,7 +79,7 @@ export default async function WeeksPage({ searchParams }: PageProps<"/weeks">) {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {board.rows.map(({ week: w, left, bookings, enquiries, waitlist }) => {
           const t = left.totals;
-          const drawUsed = t.drawAnglers + t.elfExclusiveAnglers;
+          const drawUsed = t.drawAnglers + t.elfAnglers + t.elfExclusiveAnglers;
           const drawCap = t.elfExclusiveCount
             ? t.elfExclusiveAnglers + left.drawCapacity
             : board.settings.drawPool;
@@ -130,7 +130,9 @@ export default async function WeeksPage({ searchParams }: PageProps<"/weeks">) {
                     exclusive={
                       t.elfExclusiveCount
                         ? `Elf excl. (${t.elfExclusiveAnglers})`
-                        : null
+                        : t.elfAnglers
+                          ? `Elf ${t.elfAnglers}`
+                          : null
                     }
                   />
                   <CapacityBar

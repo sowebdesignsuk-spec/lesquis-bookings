@@ -122,6 +122,13 @@ export default async function SeasonPage({ params, searchParams }: PageProps<"/s
                     <legend className="px-1 text-sm font-bold text-brand">{PACKAGE_LABELS[pkg]}</legend>
                     <div className="grid grid-cols-2 gap-3">
                       <MoneyField name={`${pkg}.angler`} label="Angler" hint="Old/Long/Bay/draw" value={p?.anglerPence ?? null} />
+                      <MoneyField
+                        name={`${pkg}.elfShared`}
+                        label="Angler"
+                        hint="Elf (shared) — blank = Elf exclusive price"
+                        value={p?.elfAnglerPence ?? null}
+                        optional
+                      />
                       <MoneyField name={`${pkg}.elf`} label="Angler" hint="Elf exclusive" value={p?.elfExclusiveAnglerPence ?? null} />
                       <MoneyField name={`${pkg}.nonAngler`} label="Non-angler" value={p?.nonAnglerPence ?? null} />
                       <MoneyField name={`${pkg}.food`} label="Food package" hint="optional" value={p?.foodPackagePence ?? null} optional />

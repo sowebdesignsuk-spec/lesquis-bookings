@@ -13,7 +13,7 @@ export interface NewEnquiryInput {
   email: string;
   phone?: string | null;
   arrivalDate?: string | null;
-  lakePreference: "draw" | "bay" | "elf_exclusive" | "bay_exclusive" | "no_preference";
+  lakePreference: "draw" | "bay" | "elf" | "elf_exclusive" | "bay_exclusive" | "no_preference";
   anglers: number;
   nonAnglers: number;
   message?: string | null;

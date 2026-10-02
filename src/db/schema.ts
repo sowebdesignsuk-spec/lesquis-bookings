@@ -30,10 +30,11 @@ const updatedAt = () =>
 /* ---------- Enums ---------- */
 
 export const packageType = pgEnum("package_type", ["full_package", "self_drive"]);
-export const bookingType = pgEnum("booking_type", ["draw", "bay", "elf_exclusive", "bay_exclusive"]);
+export const bookingType = pgEnum("booking_type", ["draw", "bay", "elf", "elf_exclusive", "bay_exclusive"]);
 export const lakePreference = pgEnum("lake_preference", [
   "draw",
   "bay",
+  "elf",
   "elf_exclusive",
   "bay_exclusive",
   "no_preference",
@@ -162,6 +163,8 @@ export const prices = pgTable(
     packageType: packageType("package_type").notNull(),
     anglerPence: integer("angler_pence").notNull(),
     elfExclusiveAnglerPence: integer("elf_exclusive_angler_pence").notNull(),
+    /** Per angler with a guaranteed shared Elf swim. Null = use the Elf exclusive price. */
+    elfAnglerPence: integer("elf_angler_pence"),
     nonAnglerPence: integer("non_angler_pence").notNull(),
     foodPackagePence: integer("food_package_pence"),
     updatedAt: updatedAt(),

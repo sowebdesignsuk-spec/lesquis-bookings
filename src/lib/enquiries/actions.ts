@@ -31,7 +31,7 @@ const newSchema = z.object({
   email: z.email("Enter a valid email address."),
   phone: z.string().trim().optional(),
   arrivalDate: z.string().optional(),
-  lakePreference: z.enum(["draw", "bay", "elf_exclusive", "bay_exclusive", "no_preference"]),
+  lakePreference: z.enum(["draw", "bay", "elf", "elf_exclusive", "bay_exclusive", "no_preference"]),
   anglers: z.coerce.number().int().min(1, "At least one angler.").max(30),
   nonAnglers: z.coerce.number().int().min(0).max(20),
   message: z.string().max(4000).optional(),

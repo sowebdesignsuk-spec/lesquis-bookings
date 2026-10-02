@@ -7,16 +7,18 @@
  * Lakes:
  *  - Main draw pool (Old, Long, Elf): `drawPool` anglers (18).
  *  - Old + Long physically hold `oldLongSwims` anglers (13).
- *  - Elf holds `elfSwims` anglers (5) and can be booked exclusively by one group.
+ *  - Elf holds `elfSwims` anglers (5). Individuals can book a guaranteed Elf swim ("elf",
+ *    shared); Elf swims nobody has booked stay in the draw. Or one group books it exclusively.
  *  - Bay holds `bay` anglers (6) and can be booked exclusively by one group.
  * Non-anglers never use fishing capacity, so they are not part of this module.
  */
 
-export type BookingType = "draw" | "bay" | "elf_exclusive" | "bay_exclusive";
+export type BookingType = "draw" | "bay" | "elf" | "elf_exclusive" | "bay_exclusive";
 
 export const BOOKING_TYPES: readonly BookingType[] = [
   "draw",
   "bay",
+  "elf",
   "elf_exclusive",
   "bay_exclusive",
 ] as const;
@@ -63,6 +65,8 @@ export type ViolationCode =
   | "ELF_EXCLUSIVE_TAKEN"
   | "ELF_EXCLUSIVE_TOO_LARGE"
   | "ELF_EXCLUSIVE_TOO_SMALL"
+  | "ELF_FULL"
+  | "ELF_HAS_INDIVIDUALS"
   | "BAY_FULL"
   | "BAY_EXCLUSIVE_TAKEN"
   | "BAY_HAS_INDIVIDUALS"
@@ -76,6 +80,8 @@ export interface Violation {
 
 export interface WeekTotals {
   drawAnglers: number;
+  /** Individuals with a guaranteed (shared) Elf swim. */
+  elfAnglers: number;
   elfExclusiveAnglers: number;
   elfExclusiveCount: number;
   bayAnglers: number;
@@ -87,6 +93,7 @@ export interface WeekTotals {
 export function totals(allocations: readonly Allocation[]): WeekTotals {
   const t: WeekTotals = {
     drawAnglers: 0,
+    elfAnglers: 0,
     elfExclusiveAnglers: 0,
     elfExclusiveCount: 0,
     bayAnglers: 0,
@@ -99,6 +106,9 @@ export function totals(allocations: readonly Allocation[]): WeekTotals {
     switch (a.type) {
       case "draw":
         t.drawAnglers += a.anglers;
+        break;
+      case "elf":
+        t.elfAnglers += a.anglers;
         break;
       case "elf_exclusive":
         t.elfExclusiveAnglers += a.anglers;
@@ -171,10 +181,20 @@ export function validateWeek(
         message: `While Elf is exclusive, Old and Long can only take ${s.oldLongSwims} draw anglers.`,
       });
   }
-  if (t.drawAnglers + t.elfExclusiveAnglers > s.drawPool)
+  if (t.drawAnglers + t.elfAnglers + t.elfExclusiveAnglers > s.drawPool)
     v.push({
       code: "DRAW_FULL",
-      message: `The Old/Long/Elf draw is limited to ${s.drawPool} anglers.`,
+      message: `Old, Long and Elf are limited to ${s.drawPool} anglers.`,
+    });
+
+  // Elf (shared): guaranteed swims; whatever's left stays in the draw.
+  if (t.elfExclusiveCount > 0 && t.elfAnglers > 0)
+    v.push({ code: "ELF_HAS_INDIVIDUALS", message: "Elf cannot be exclusive while individual anglers are booked on it." });
+  if (t.elfAnglers > s.elfSwims) v.push({ code: "ELF_FULL", message: `Elf is limited to ${s.elfSwims} anglers.` });
+  else if (t.elfAnglers > 0 && t.drawAnglers > s.oldLongSwims + s.elfSwims - t.elfAnglers)
+    v.push({
+      code: "OLD_LONG_FULL",
+      message: `With ${t.elfAnglers} Elf swim${t.elfAnglers === 1 ? "" : "s"} booked, the draw can take ${s.oldLongSwims + s.elfSwims - t.elfAnglers} anglers.`,
     });
 
   // Bay
@@ -226,11 +246,16 @@ export function isBookable(
 /** Staff-only summary of what remains for a week (never exposed publicly). */
 export function remaining(allocations: readonly Allocation[], s: CapacitySettings = DEFAULT_CAPACITY) {
   const t = totals(allocations);
-  const drawCap = t.elfExclusiveCount > 0 ? Math.min(s.oldLongSwims, s.drawPool - t.elfExclusiveAnglers) : s.drawPool;
+  const drawCap =
+    t.elfExclusiveCount > 0
+      ? Math.min(s.oldLongSwims, s.drawPool - t.elfExclusiveAnglers)
+      : Math.min(s.drawPool - t.elfAnglers, s.oldLongSwims + s.elfSwims - t.elfAnglers);
   return {
     draw: Math.max(0, drawCap - t.drawAnglers),
     drawCapacity: drawCap,
-    elfExclusiveAvailable: t.elfExclusiveCount === 0 && t.drawAnglers <= s.oldLongSwims,
+    /** Shared Elf swims still bookable (they also come out of the draw). */
+    elf: t.elfExclusiveCount > 0 ? 0 : Math.max(0, Math.min(s.elfSwims - t.elfAnglers, s.drawPool - t.drawAnglers - t.elfAnglers)),
+    elfExclusiveAvailable: t.elfExclusiveCount === 0 && t.elfAnglers === 0 && t.drawAnglers <= s.oldLongSwims,
     bay: t.bayExclusiveCount > 0 ? 0 : Math.max(0, s.bay - t.bayAnglers),
     bayExclusiveAvailable: t.bayExclusiveCount === 0 && t.bayAnglers === 0,
     totals: t,

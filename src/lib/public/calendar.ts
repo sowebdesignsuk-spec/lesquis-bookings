@@ -62,6 +62,7 @@ const LAKE_HINTS: Partial<Record<BookingType, (s: CapacitySettings) => string>> 
       ? `Bay Lake can be booked exclusively by a group of ${s.bayExclusiveMax} anglers.`
       : `Bay Lake can be booked exclusively by groups of ${s.bayExclusiveMin} to ${s.bayExclusiveMax} anglers.`,
   bay: (s) => `Bay Lake takes up to ${s.bay} anglers. For larger groups, choose the draw.`,
+  elf: (s) => `Elf Lake has ${s.elfSwims} swims. For larger groups, choose Old, Long & Elf.`,
 };
 
 export function buildPublicCalendar(input: {

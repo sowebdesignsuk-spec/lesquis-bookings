@@ -80,6 +80,7 @@ export async function createSeason(_prev: ActionState, formData: FormData): Prom
         packageType: p.packageType,
         anglerPence: p.anglerPence,
         elfExclusiveAnglerPence: p.elfExclusiveAnglerPence,
+        elfAnglerPence: p.elfAnglerPence ?? null,
         nonAnglerPence: p.nonAnglerPence,
         foodPackagePence: p.foodPackagePence,
       })),
@@ -145,13 +146,22 @@ export async function updatePrices(_prev: ActionState, formData: FormData): Prom
   const user = await requireUser(["admin"]);
   const year = Number(formData.get("year"));
   if (!Number.isInteger(year)) return fail("Missing season.");
-  type PriceValues = { anglerPence: number; elfExclusiveAnglerPence: number; nonAnglerPence: number; foodPackagePence: number | null };
+  type PriceValues = {
+    anglerPence: number;
+    elfAnglerPence: number | null;
+    elfExclusiveAnglerPence: number;
+    nonAnglerPence: number;
+    foodPackagePence: number | null;
+  };
   const updates: Array<{ packageType: "full_package" | "self_drive"; values: PriceValues }> = [];
 
   for (const pkg of ["full_package", "self_drive"] as const) {
     const read = (f: string) => String(formData.get(`${pkg}.${f}`) ?? "");
     const angler = poundsToPence(read("angler"));
     const elf = poundsToPence(read("elf"));
+    const elfSharedRaw = read("elfShared");
+    const elfShared = elfSharedRaw.trim() === "" ? null : poundsToPence(elfSharedRaw);
+    if (elfSharedRaw.trim() !== "" && elfShared === null) return fail("Enter the Elf (shared) price in pounds, or leave it blank.");
     const nonAngler = poundsToPence(read("nonAngler"));
     const foodRaw = read("food");
     const food = foodRaw.trim() === "" ? null : poundsToPence(foodRaw);
@@ -159,7 +169,7 @@ export async function updatePrices(_prev: ActionState, formData: FormData): Prom
       return fail("Enter every price in pounds, e.g. 945. Leave food blank if it's included.");
     updates.push({
       packageType: pkg,
-      values: { anglerPence: angler, elfExclusiveAnglerPence: elf, nonAnglerPence: nonAngler, foodPackagePence: food },
+      values: { anglerPence: angler, elfAnglerPence: elfShared, elfExclusiveAnglerPence: elf, nonAnglerPence: nonAngler, foodPackagePence: food },
     });
   }
 

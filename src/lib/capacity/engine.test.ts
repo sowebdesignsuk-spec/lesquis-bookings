@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { calculateQuote } from "@/lib/pricing/quote";
 import {
   type Allocation,
   checkFit,
@@ -136,5 +137,39 @@ describe("editing a booking", () => {
 describe("public yes/no answer", () => {
   it("returns only a boolean", () => {
     expect(typeof isBookable([], draw(2))).toBe("boolean");
+  });
+});
+
+describe("Elf (shared): guaranteed swims, spare swims stay in the draw", () => {
+  const S = DEFAULT_CAPACITY;
+  it("takes up to 5 individual Elf anglers", () => {
+    expect(isBookable([{ type: "elf", anglers: 3 }], { type: "elf", anglers: 2 }, S)).toBe(true);
+    expect(isBookable([{ type: "elf", anglers: 3 }], { type: "elf", anglers: 3 }, S)).toBe(false);
+  });
+
+  it("spare Elf swims stay in the draw, so the main lakes still take 18", () => {
+    const week = [{ type: "elf" as const, anglers: 2 }];
+    expect(isBookable(week, { type: "draw", anglers: 16 }, S)).toBe(true);
+    expect(isBookable(week, { type: "draw", anglers: 17 }, S)).toBe(false);
+    expect(remaining(week, S)).toMatchObject({ draw: 16, drawCapacity: 16, elf: 3 });
+  });
+
+  it("Elf swims run out when the draw has filled the pool", () => {
+    const week = [{ type: "draw" as const, anglers: 16 }];
+    expect(isBookable(week, { type: "elf", anglers: 2 }, S)).toBe(true);
+    expect(isBookable(week, { type: "elf", anglers: 3 }, S)).toBe(false);
+    expect(remaining(week, S).elf).toBe(2);
+  });
+
+  it("can't mix with an Elf exclusive in the same week", () => {
+    expect(isBookable([{ type: "elf", anglers: 1 }], { type: "elf_exclusive", anglers: 3 }, S)).toBe(false);
+    expect(isBookable([{ type: "elf_exclusive", anglers: 3 }], { type: "elf", anglers: 1 }, S)).toBe(false);
+    expect(remaining([{ type: "elf", anglers: 1 }], S).elfExclusiveAvailable).toBe(false);
+  });
+
+  it("is priced at the Elf (shared) price, or the Elf exclusive price if none is set", () => {
+    const row = { seasonYear: 2027, packageType: "full_package" as const, anglerPence: 94_500, elfExclusiveAnglerPence: 99_500, nonAnglerPence: 29_500, foodPackagePence: null };
+    expect(calculateQuote(row, { bookingType: "elf", anglers: 2, nonAnglers: 0 }).totalPence).toBe(199_000);
+    expect(calculateQuote({ ...row, elfAnglerPence: 97_000 }, { bookingType: "elf", anglers: 2, nonAnglers: 0 }).totalPence).toBe(194_000);
   });
 });

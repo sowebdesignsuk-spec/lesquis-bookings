@@ -7,7 +7,7 @@ import { getPublicCalendar } from "@/lib/public/service";
 const query = z.object({
   anglers: z.coerce.number().int().min(1).max(PUBLIC_LIMITS.maxAnglers),
   nonAnglers: z.coerce.number().int().min(0).max(PUBLIC_LIMITS.maxNonAnglers).default(0),
-  lake: z.enum(["draw", "bay", "elf_exclusive", "bay_exclusive"]),
+  lake: z.enum(["draw", "bay", "elf", "elf_exclusive", "bay_exclusive"]),
 });
 
 /** GET /api/public/availability?anglers=4&nonAnglers=1&lake=draw → bookable yes/no per Saturday. */

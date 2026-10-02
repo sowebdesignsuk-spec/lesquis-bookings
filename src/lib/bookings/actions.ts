@@ -20,7 +20,7 @@ import {
 } from "./service";
 
 const BOOKING_ROLES = ["admin", "staff"] as const;
-const bookingType = z.enum(["draw", "bay", "elf_exclusive", "bay_exclusive"]);
+const bookingType = z.enum(["draw", "bay", "elf", "elf_exclusive", "bay_exclusive"]);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.");
 
 function partyFrom(fd: FormData) {

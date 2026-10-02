@@ -10,7 +10,7 @@ const body = z.object({
   arrivalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   anglers: z.number().int().min(1).max(PUBLIC_LIMITS.maxAnglers),
   nonAnglers: z.number().int().min(0).max(PUBLIC_LIMITS.maxNonAnglers),
-  lake: z.enum(["draw", "bay", "elf_exclusive", "bay_exclusive"]),
+  lake: z.enum(["draw", "bay", "elf", "elf_exclusive", "bay_exclusive"]),
   firstName: z.string().trim().min(1, "Please enter your first name.").max(80),
   lastName: z.string().trim().min(1, "Please enter your last name.").max(80),
   email: z.email("Please enter a valid email address.").max(200),

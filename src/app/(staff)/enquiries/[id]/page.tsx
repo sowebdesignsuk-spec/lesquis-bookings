@@ -164,7 +164,8 @@ export default async function EnquiryPage({ params }: PageProps<"/enquiries/[id]
             <Card>
               <h2 className="text-lg">Availability right now — {dateLong(e.arrivalDate!)}</h2>
               <p className="mt-1 text-sm text-muted">
-                Draw places left: <strong className="text-ink">{check.left.draw}</strong> of {check.left.drawCapacity} · Bay places left:{" "}
+                Draw places left: <strong className="text-ink">{check.left.draw}</strong> of {check.left.drawCapacity} · Elf swims left:{" "}
+                <strong className="text-ink">{check.left.elf}</strong> · Bay places left:{" "}
                 <strong className="text-ink">{check.left.bay}</strong> of {check.settings?.bay}
               </p>
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">

@@ -117,6 +117,12 @@ export default async function NewBookingPage({ searchParams }: PageProps<"/booki
                 </dd>
               </div>
               <div className="flex justify-between">
+                <dt className="text-muted">Elf swims left</dt>
+                <dd className="font-bold">
+                  {check.left.elf} / {check.settings?.elfSwims}
+                </dd>
+              </div>
+              <div className="flex justify-between">
                 <dt className="text-muted">Elf exclusive</dt>
                 <dd className="font-bold">{check.left.elfExclusiveAvailable ? "Available" : "Taken"}</dd>
               </div>

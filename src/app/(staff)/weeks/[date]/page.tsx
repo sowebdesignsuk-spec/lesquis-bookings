@@ -8,7 +8,8 @@ import { BookingStatusBadge, CapacityBar, EmptyState, EnquiryStatusBadge, Pill }
 import { Card, PageHeader } from "@/components/ui";
 
 const GROUPS = [
-  { key: "draw", label: "Draw — Old & Long (and Elf unless exclusive)" },
+  { key: "draw", label: "Draw — Old & Long (and any Elf swims not booked)" },
+  { key: "elf", label: "Elf — guaranteed swims (shared)" },
   { key: "elf_exclusive", label: "Elf — exclusive" },
   { key: "bay", label: "Bay" },
   { key: "bay_exclusive", label: "Bay — exclusive" },
@@ -64,9 +65,15 @@ export default async function WeekPage({ params }: PageProps<"/weeks/[date]">) {
             <div className="grid gap-4 sm:grid-cols-2">
               <CapacityBar
                 label="Draw (Old / Long / Elf)"
-                used={t.drawAnglers + t.elfExclusiveAnglers}
+                used={t.drawAnglers + t.elfAnglers + t.elfExclusiveAnglers}
                 capacity={t.elfExclusiveCount ? t.elfExclusiveAnglers + left.drawCapacity : settings.drawPool}
-                exclusive={t.elfExclusiveCount ? `Elf exclusive (${t.elfExclusiveAnglers})` : null}
+                exclusive={
+                  t.elfExclusiveCount
+                    ? `Elf exclusive (${t.elfExclusiveAnglers})`
+                    : t.elfAnglers
+                      ? `${t.elfAnglers} booked on Elf`
+                      : null
+                }
               />
               <CapacityBar
                 label="Bay"
@@ -77,7 +84,8 @@ export default async function WeekPage({ params }: PageProps<"/weeks/[date]">) {
             </div>
             <p className="mt-3 text-sm text-muted">
               {plural(t.totalAnglers, "angler")} and {plural(nonAnglers, "non-angler")} on {plural(active.length, "active booking")}.{" "}
-              {left.draw} draw place{left.draw === 1 ? "" : "s"} and {left.bay} Bay place{left.bay === 1 ? "" : "s"} left.
+              {left.draw} draw place{left.draw === 1 ? "" : "s"}, {left.elf} Elf swim{left.elf === 1 ? "" : "s"} and {left.bay} Bay place
+              {left.bay === 1 ? "" : "s"} left.
               {left.elfExclusiveAvailable ? " Elf exclusive still possible." : ""}
               {left.bayExclusiveAvailable ? " Bay exclusive still possible." : ""}
             </p>

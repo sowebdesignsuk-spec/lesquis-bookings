@@ -86,7 +86,7 @@ export async function staffWeekCheck(arrivalDate: string, anglers: number) {
   const [season] = await db().select().from(schema.seasons).where(eq(schema.seasons.year, week.seasonYear));
   const settings = capacityFromSeason(season);
   const allocations = await weekAllocations(db(), arrivalDate);
-  const fits: WeekFit[] = (["draw", "bay", "elf_exclusive", "bay_exclusive"] as const).map((type) => {
+  const fits: WeekFit[] = (["draw", "bay", "elf", "elf_exclusive", "bay_exclusive"] as const).map((type) => {
     const r = checkFit(allocations, { type, anglers: Math.max(1, anglers) }, settings);
     return { type, fits: r.fits && week.open, reason: !week.open ? "Week closed" : r.violations[0]?.message };
   });

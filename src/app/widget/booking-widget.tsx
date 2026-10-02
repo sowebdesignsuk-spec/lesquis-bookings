@@ -3,11 +3,12 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PublicCalendar, PublicWeek } from "@/lib/public/calendar";
 
-type Lake = "draw" | "bay" | "elf_exclusive" | "bay_exclusive";
+type Lake = "draw" | "bay" | "elf" | "elf_exclusive" | "bay_exclusive";
 type Step = 1 | 2 | 3;
 
 const LAKES: Array<{ value: Lake; title: string; text: string }> = [
   { value: "draw", title: "Old, Long & Elf", text: "Our main lakes. Swims are drawn on arrival day." },
+  { value: "elf", title: "Elf Lake", text: "A guaranteed swim on Elf, shared with other anglers." },
   { value: "bay", title: "Bay Lake", text: "Our separate, quieter lake, shared with other anglers." },
   { value: "elf_exclusive", title: "Elf Lake to yourselves", text: "Book the whole of Elf Lake for your group." },
   { value: "bay_exclusive", title: "Bay Lake to yourselves", text: "Book the whole of Bay Lake for your group." },
@@ -15,6 +16,7 @@ const LAKES: Array<{ value: Lake; title: string; text: string }> = [
 const LAKE_SHORT: Record<Lake, string> = {
   draw: "Old, Long & Elf",
   bay: "Bay Lake",
+  elf: "Elf Lake",
   elf_exclusive: "Elf Lake (exclusive)",
   bay_exclusive: "Bay Lake (exclusive)",
 };
@@ -297,7 +299,7 @@ export function BookingWidget({ trackingEnabled = false }: { trackingEnabled?: b
           <h2 className="lqw-h2-gap">Where would you like to fish?</h2>
           <div className="lqw-lakes" role="radiogroup" aria-label="Where would you like to fish?">
             {LAKES.map((o) => (
-              <label key={o.value} className={`lqw-lake ${lake === o.value ? "is-on" : ""}`}>
+              <label key={o.value} className={`lqw-lake ${o.value === "draw" ? "is-main" : ""} ${lake === o.value ? "is-on" : ""}`}>
                 <input type="radio" name="lake" value={o.value} checked={lake === o.value} onChange={() => setLake(o.value)} />
                 <span className="lqw-lake-dot" aria-hidden="true" />
                 <span>

@@ -5,6 +5,7 @@ import type { BookingStatus } from "@/lib/capacity/status";
 export const BOOKING_TYPE_LABELS: Record<BookingType, string> = {
   draw: "Draw (Old / Long / Elf)",
   bay: "Bay",
+  elf: "Elf",
   elf_exclusive: "Elf exclusive",
   bay_exclusive: "Bay exclusive",
 };
