@@ -39,12 +39,22 @@ export default async function WeekPage({ params }: PageProps<"/weeks/[date]">) {
           </>
         }
         actions={
-          <a
-            href={`/weeks/${date}/manifest.csv`}
-            className="rounded-[var(--radius-pill)] border border-line bg-surface px-4 py-2 text-sm font-semibold hover:bg-canvas"
-          >
-            ⬇ Manifest CSV
-          </a>
+          <div className="flex flex-wrap gap-2">
+            {user.role !== "bailiff" && week.open && (
+              <Link
+                href={`/bookings/new?week=${date}`}
+                className="rounded-[var(--radius-pill)] bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
+              >
+                + Add booking
+              </Link>
+            )}
+            <a
+              href={`/weeks/${date}/manifest.csv`}
+              className="rounded-[var(--radius-pill)] border border-line bg-surface px-4 py-2 text-sm font-semibold hover:bg-canvas"
+            >
+              ⬇ Manifest CSV
+            </a>
+          </div>
         }
       />
 

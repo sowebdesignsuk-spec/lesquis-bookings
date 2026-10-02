@@ -17,7 +17,7 @@ const body = z.object({
   consent: z.literal(true, { message: "Please tick the box so we can contact you." }),
   idempotencyKey: z.string().min(16).max(80),
   // Spam protection
-  company: z.string().max(200).optional(), // honeypot: hidden from people, filled by bots
+  trap: z.string().max(200).optional(), // hidden field: real visitors never fill it in
   startedAt: z.number().int(),
 });
 
@@ -31,8 +31,12 @@ export async function POST(req: Request) {
   if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? "Please check the form." }, 400);
   const v = parsed.data;
 
-  // Bots: pretend it worked, store nothing.
-  if (v.company?.trim() || Date.now() - v.startedAt < MIN_FILL_MS) return json({ ok: true, waitlist: false });
+  // Bots: pretend it worked, store nothing — but log it so a wrongly blocked enquiry is visible.
+  const reason = v.trap?.trim() ? "hidden field filled" : Date.now() - v.startedAt < MIN_FILL_MS ? "submitted too fast" : null;
+  if (reason) {
+    console.warn(`[public] enquiry discarded as spam (${reason}) for ${v.email}`);
+    return json({ ok: true, waitlist: false });
+  }
 
   try {
     const result = await submitWebsiteEnquiry(db(), v);

@@ -246,13 +246,6 @@ body {
   outline: none;
   box-shadow: 0 0 0 3px rgba(0, 136, 207, 0.18);
 }
-.lqw-hp {
-  position: absolute !important;
-  left: -10000px;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
 .lqw-consent {
   display: flex;
   gap: 10px;

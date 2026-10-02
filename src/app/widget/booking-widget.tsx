@@ -122,7 +122,7 @@ export function BookingWidget() {
           phone: fd.get("phone"),
           message: fd.get("message") || undefined,
           consent: fd.get("consent") === "on",
-          company: fd.get("company") || undefined,
+          trap: fd.get("lq_trap") || undefined,
           idempotencyKey: idempotencyKey.current,
           startedAt: startedAt.current,
         }),
@@ -308,11 +308,11 @@ export function BookingWidget() {
                 </span>
                 <textarea name="message" rows={3} maxLength={3000} />
               </label>
-              {/* Honeypot: hidden from people */}
-              <label className="lqw-hp" aria-hidden="true">
-                Company
-                <input name="company" tabIndex={-1} autoComplete="off" />
-              </label>
+              {/* Spam trap. Fully hidden (display:none) and given a meaningless name so browser
+                  autofill never fills it in for real visitors; simple bots still do. */}
+              <div hidden aria-hidden="true">
+                <input name="lq_trap" tabIndex={-1} autoComplete="off" defaultValue="" />
+              </div>
             </div>
             <label className="lqw-consent">
               <input type="checkbox" name="consent" required />
