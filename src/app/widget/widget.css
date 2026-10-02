@@ -1,0 +1,339 @@
+/* Les Quis website booking widget. Scoped under .lqw; rendered inside an iframe on lesquis.com. */
+
+html,
+body {
+  background: transparent !important;
+}
+
+.lqw {
+  --blue: #0088cf;
+  --blue-deep: #006ba3;
+  --blue-wash: #e8f4fb;
+  --coral: #e6513d;
+  --ink: #333333;
+  --muted: #66727c;
+  --line: #dbe3e8;
+  --full: #eef1f3;
+  font-family: var(--font-manrope), system-ui, sans-serif;
+  color: var(--ink);
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 4px 4px 12px;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.lqw h2,
+.lqw h3 {
+  font-family: var(--font-noto), var(--font-manrope), sans-serif;
+  font-weight: 800;
+  margin: 0;
+  color: var(--ink);
+}
+
+.lqw .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.lqw :focus-visible {
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
+}
+
+/* 1. The sentence */
+.lqw-party {
+  padding: 4px 0 20px;
+}
+.lqw-sentence {
+  margin: 0;
+  font-family: var(--font-noto), sans-serif;
+  font-weight: 800;
+  font-size: clamp(1.35rem, 3.6vw, 1.85rem);
+  line-height: 1.6;
+  color: var(--ink);
+}
+.lqw-inline select {
+  appearance: none;
+  font: inherit;
+  color: var(--blue);
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%230088cf' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat right 2px center;
+  border: none;
+  border-bottom: 3px solid var(--blue);
+  padding: 0 20px 0 2px;
+  margin: 0 2px;
+  cursor: pointer;
+  border-radius: 0;
+  max-width: 100%;
+}
+.lqw-inline select:hover {
+  color: var(--blue-deep);
+  border-bottom-color: var(--blue-deep);
+}
+
+/* 2. Weeks */
+.lqw-weeks {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.lqw-weeks-head h2 {
+  font-size: 1.15rem;
+}
+.lqw-weeks-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.lqw-months {
+  margin-top: 16px;
+  display: grid;
+  gap: 18px;
+  transition: opacity 0.15s;
+}
+.lqw-months.is-loading {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.lqw-month h3 {
+  font-size: 0.95rem;
+  margin-bottom: 8px;
+}
+.lqw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+}
+.lqw-day {
+  font: inherit;
+  text-align: left;
+  display: grid;
+  gap: 1px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.lqw-day-num {
+  font-family: var(--font-noto), sans-serif;
+  font-weight: 800;
+  font-size: 1.35rem;
+  line-height: 1.1;
+}
+.lqw-day-num::before {
+  content: "Sat ";
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.lqw-day-pkg,
+.lqw-day-state {
+  font-size: 0.78rem;
+}
+.lqw-day-state {
+  font-weight: 700;
+}
+.lqw-day.is-open {
+  background: var(--blue-wash);
+  color: var(--ink);
+  border-color: #b9dcef;
+}
+.lqw-day.is-open .lqw-day-state {
+  color: var(--blue-deep);
+}
+.lqw-day.is-open:hover {
+  border-color: var(--blue);
+}
+.lqw-day.is-full {
+  background: var(--full);
+  color: #8a959c;
+}
+.lqw-day.is-full .lqw-day-num {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.lqw-day.is-full:hover {
+  border-color: var(--line);
+}
+.lqw-day.is-selected.is-open {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+.lqw-day.is-selected.is-open .lqw-day-state {
+  color: #fff;
+}
+.lqw-day.is-selected.is-full {
+  border-color: var(--coral);
+  color: var(--ink);
+}
+
+.lqw-note,
+.lqw-error {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 0.95rem;
+}
+.lqw-note {
+  background: var(--blue-wash);
+}
+.lqw-note a {
+  color: var(--blue-deep);
+  font-weight: 700;
+}
+.lqw-error {
+  background: #fdecea;
+  color: #b3321f;
+}
+
+/* 3. Details */
+.lqw-details {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.lqw-summary h2 {
+  font-size: 1.15rem;
+}
+.lqw-summary p {
+  margin: 6px 0 0;
+  max-width: 62ch;
+}
+.lqw-form {
+  margin-top: 18px;
+}
+.lqw-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+}
+.lqw-fields label,
+.lqw-wide {
+  display: grid;
+  gap: 4px;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.lqw-fields em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--muted);
+}
+.lqw-wide {
+  grid-column: 1 / -1;
+}
+.lqw-fields input,
+.lqw-fields textarea {
+  font: inherit;
+  font-weight: 400;
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fff;
+  width: 100%;
+  box-sizing: border-box;
+}
+.lqw-fields input:focus,
+.lqw-fields textarea:focus {
+  border-color: var(--blue);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0, 136, 207, 0.18);
+}
+.lqw-hp {
+  position: absolute !important;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.lqw-consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 14px;
+  font-size: 0.92rem;
+}
+.lqw-consent input {
+  margin-top: 4px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+}
+.lqw-actions {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.lqw-actions p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.lqw-submit {
+  font: inherit;
+  font-weight: 700;
+  color: #fff;
+  background: var(--coral);
+  border: none;
+  border-radius: 15px;
+  padding: 12px 26px;
+  cursor: pointer;
+}
+.lqw-submit:hover {
+  background: #cf4230;
+}
+.lqw-submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* 4. Done */
+.lqw-done {
+  padding: 8px 0;
+}
+.lqw-done h2 {
+  font-size: 1.6rem;
+}
+.lqw-done p {
+  max-width: 62ch;
+}
+.lqw-callout {
+  background: var(--blue-wash);
+  border-left: 4px solid var(--blue);
+  padding: 12px 14px;
+  border-radius: 0 12px 12px 0;
+}
+.lqw-link {
+  font: inherit;
+  font-weight: 700;
+  color: var(--blue-deep);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+@media (max-width: 540px) {
+  .lqw-fields {
+    grid-template-columns: 1fr;
+  }
+  .lqw-grid {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lqw * {
+    transition: none !important;
+  }
+}

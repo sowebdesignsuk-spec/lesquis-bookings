@@ -11,6 +11,11 @@ export default async function SettingsPage() {
       text: "Open and close Saturdays, set each week's package, lake capacity, deposits, hold length and prices.",
     },
     { href: "/settings/staff", title: "Staff", text: "Add staff, choose their role, or remove access." },
+    {
+      href: "/settings/website",
+      title: "Website widget",
+      text: "Get the code that puts the booking calendar and enquiry form on lesquis.com.",
+    },
   ];
   return (
     <>
